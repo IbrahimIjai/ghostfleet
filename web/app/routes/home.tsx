@@ -24,16 +24,24 @@ function Rules() {
         </DialogHeader>
         <ol className="instructions">
           <li>
+            <LockKeyhole />
+            <div>
+              <strong>1. Connect your wallet</strong>
+              Choose a funded Sepolia wallet and switch to Sepolia.
+            </div>
+          </li>
+          <li>
             <Users />
             <div>
-              <strong>Challenge a friend</strong>Host a match and share the link. Enter your friend’s
+              <strong>2. Create or join a match</strong>Host a match and share the link, or open a friend’s
+              match ID. Enter your friend’s
               wallet address to reserve their seat.
             </div>
           </li>
           <li>
             <Ship />
             <div>
-              <strong>Hide your fleet</strong>Place ships of{" "}
+              <strong>3. Hide your fleet</strong>Place ships of{" "}
               {new Intl.ListFormat("en").format(LENGTHS.map(String))} cells horizontally or vertically.
               Ships can touch but cannot overlap. Encrypt and submit your fleet.
             </div>
@@ -41,7 +49,7 @@ function Rules() {
           <li>
             <Crosshair />
             <div>
-              <strong>Take turns</strong>The host fires first. Pick an untried cell, then settle the
+              <strong>4. Take turns and win</strong>The host fires first. Pick an untried cell, then settle the
               result with a verified proof. Hit all {TARGET} enemy cells to win.
             </div>
           </li>

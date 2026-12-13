@@ -28,8 +28,10 @@ contract MatchWallet is Account, SignerECDSA, ZamaEthereumConfig {
             if (invited == owner) revert InvalidMatch();
             matchId = game.createGame(invited);
         } else {
-            if (game.getGame(joinId).creator.wallet == owner || invited != address(0)) revert InvalidMatch();
-            game.joinGame(joinId);
+            GhostFleet.Game memory room = game.getGame(joinId);
+            if (room.creator.wallet == owner || (room.invited != address(0) && room.invited != owner)) {
+                revert InvalidMatch();
+            }
             matchId = joinId;
         }
         FHE.delegateUserDecryptionWithoutExpiration(owner, address(engine));
@@ -73,6 +75,16 @@ contract MatchWallet is Account, SignerECDSA, ZamaEthereumConfig {
 
     function details() external view returns (address, address, uint256, address, uint48) {
         return (owner, address(game), matchId, signer(), expiresAt);
+    }
+
+    function joinMatch() external onlyOwner {
+        if (matchId == 0) revert InvalidMatch();
+        GhostFleet.Game memory room = game.getGame(matchId);
+        if (room.invited == address(0)) {
+            game.joinGame(matchId);
+        } else {
+            game.joinGameByWallet(matchId);
+        }
     }
 
     function renew(address key) external payable onlyOwner {

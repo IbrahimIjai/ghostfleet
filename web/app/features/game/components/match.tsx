@@ -6,7 +6,9 @@ import { Link } from "react-router"
 import { type Address, zeroAddress } from "viem"
 import { useWatchContractEvent } from "wagmi"
 import { Transaction } from "~/components/layout/transaction"
+import { Badge } from "~/components/ui/badge"
 import { Button, buttonVariants } from "~/components/ui/button"
+import { Card, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import {
   Dialog,
   DialogClose,
@@ -149,6 +151,86 @@ function matchTitle(game: Game, address: Address | undefined, expired: boolean) 
   return myTurn ? "Your turn" : "Opponent’s turn"
 }
 
+function nextInstruction(game: Game, address: Address | undefined, expired: boolean) {
+  const { host, self, myTurn, terminal } = perspective(game, address)
+  if (expired) {
+    return {
+      label: "Deadline",
+      title: "Time to resolve",
+      description:
+        game.phase === Phase.Active
+          ? "Your opponent can claim victory now."
+          : "Cancel the expired match or resolve the pending action.",
+    }
+  }
+  if (terminal) {
+    return {
+      label: "Complete",
+      title: "Match finished",
+      description: "Review the result, then choose Play again.",
+    }
+  }
+  if (game.phase === Phase.Waiting) {
+    return host
+      ? {
+          label: "Next · 1",
+          title: "Share the match",
+          description: "Copy the link. Your opponent will join this same match.",
+        }
+      : {
+          label: "Next · 1",
+          title: "Join the match",
+          description: "Confirm the Sepolia wallet, then join when ready.",
+        }
+  }
+  if (game.phase === Phase.Placement) {
+    if (!self) {
+      return {
+        label: "Next · 2",
+        title: "Wait for the player",
+        description: "Both players must place and encrypt their three ships.",
+      }
+    }
+    if (self.ready) {
+      return {
+        label: "Next · 2",
+        title: "Fleet locked",
+        description: "Waiting for the other player to finish placement.",
+      }
+    }
+    if (self.draftId) {
+      return {
+        label: "Next · 2",
+        title: "Verify your fleet",
+        description: "Confirm the encrypted placement before the match starts.",
+      }
+    }
+    return {
+      label: "Next · 2",
+      title: "Place all three ships",
+      description: "Choose the 3-cell ship and both 2-cell ships, then encrypt.",
+    }
+  }
+  if (game.phase === Phase.Pending) {
+    return {
+      label: "Next · 3",
+      title: "Verify the shot",
+      description: "Retrieve the proof to confirm hit or miss before the turn changes.",
+    }
+  }
+  return myTurn
+    ? {
+        label: "Next · 3",
+        title: "Choose a target",
+        description: "Select one unused enemy cell and fire.",
+      }
+    : {
+        label: "Waiting",
+        title: "Opponent is aiming",
+        description: "You can recover or hide your fleet while the turn is pending.",
+      }
+}
+
 export function Match({
   id,
   game,
@@ -198,6 +280,7 @@ export function Match({
     },
   })
   const title = matchTitle(game, address, expired)
+  const instruction = nextInstruction(game, address, expired)
 
   return (
     <>
@@ -213,6 +296,13 @@ export function Match({
           </span>
         )}
       </div>
+      <Card size="sm" className="next-step">
+        <CardHeader>
+          <Badge variant="outline">{instruction.label}</Badge>
+          <CardTitle>{instruction.title}</CardTitle>
+          <CardDescription>{instruction.description}</CardDescription>
+        </CardHeader>
+      </Card>
       <div className="players">
         <Participant player={game.creator} label={host ? "Host · You" : "Host"} placement={placement} />
         <Participant
@@ -289,25 +379,15 @@ export function Match({
             <Invite />
           ) : address && invited ? (
             <div className="actions join-actions">
-              {game.invited === zeroAddress && (
-                <QuickPlay
-                  label="Join with quick play"
-                  busy={disabled}
-                  approve={() =>
-                    tx.run(async () => {
-                      await tx.enable(id)
-                    })
-                  }
-                />
-              )}
-              <Button
-                variant="outline"
-                size="lg"
-                disabled={disabled}
-                onClick={() => duel.action("joinGame")}
-              >
-                Join match
-              </Button>
+              <QuickPlay
+                label="Join with smart wallet"
+                busy={disabled}
+                approve={() =>
+                  tx.run(async () => {
+                    await tx.enable(id)
+                  })
+                }
+              />
             </div>
           ) : null}
         </section>

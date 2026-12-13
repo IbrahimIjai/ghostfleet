@@ -1,11 +1,13 @@
 import { chain, ghostFleetAbi } from "@ghostfleet/chain"
-import { ArrowRight, ExternalLink } from "lucide-react"
+import { ArrowRight, Crosshair, ExternalLink, Link2, Ship, WalletCards } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { isAddressEqual, zeroAddress } from "viem"
 import { useConnection, useReadContract, useReadContracts } from "wagmi"
 import { DeploymentNotice } from "~/components/layout/transaction"
 import { Button } from "~/components/ui/button"
+import { Badge } from "~/components/ui/badge"
+import { Card, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { Phase, parseId } from "~/features/game/model/game"
@@ -13,6 +15,48 @@ import { Create } from "~/features/lobby/create"
 import { env } from "~/lib/env"
 import { contract, explorer, short } from "~/lib/web3/config"
 import { knownAccount } from "~/lib/web3/smart-account"
+
+function StartSteps() {
+  const steps = [
+    {
+      icon: WalletCards,
+      title: "Connect",
+      description: "Use a Sepolia wallet.",
+    },
+    {
+      icon: Link2,
+      title: "Create or join",
+      description: "Start a match or enter its ID.",
+    },
+    {
+      icon: Ship,
+      title: "Hide your fleet",
+      description: "Place 3 ships, then encrypt.",
+    },
+    {
+      icon: Crosshair,
+      title: "Fire and win",
+      description: "Take turns. First to 7 hits wins.",
+    },
+  ]
+
+  return (
+    <section className="start-steps" aria-label="How to start and play">
+      {steps.map(({ icon: Icon, title, description }, index) => (
+        <Card size="sm" key={title}>
+          <CardHeader>
+            <Badge variant="outline" className="mb-1">
+              Step {index + 1}
+            </Badge>
+            <Icon aria-hidden="true" className="text-primary" />
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </CardHeader>
+        </Card>
+      ))}
+    </section>
+  )
+}
 
 export default function Lobby() {
   const navigate = useNavigate()
@@ -35,14 +79,17 @@ export default function Lobby() {
         )}
       </div>
       <h1>Match lobby</h1>
+      <StartSteps />
       <DeploymentNotice />
       <div className="panels">
         <section className="panel">
-          <h2>Host a duel</h2>
+          <h2>1 · Start a duel</h2>
+          <p>Connect your wallet, choose an optional opponent, then share the match.</p>
           <Create key={`${address}-${chainId}`} />
         </section>
         <section className="panel">
-          <h2>Join a duel</h2>
+          <h2>2 · Join a duel</h2>
+          <p>Paste the match ID or open an invitation below.</p>
           <form
             onSubmit={(e) => {
               e.preventDefault()

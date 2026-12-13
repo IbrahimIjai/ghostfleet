@@ -55,3 +55,22 @@
 - On a local Sepolia fork, two browser sessions created and joined a match. A local test bundler submitted a browser-signed operation through EntryPoint v0.8. Both clients observed the encrypted fleet awaiting validation. This test used no live funds and did not exercise the public bundler submission path or live decryption.
 - Passed `forge fmt --check`, `forge test -vv` (29), `bun run abi:sync` with no generated diff, `bun run typecheck`, `bun run test:game` (3), `bun run test:web` (9), `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome bun run test:e2e` (4), targeted Biome checks and `bun run build`. Repository-wide lint still has unrelated failures. Foundry reports warnings including the expiry timestamp cast, event ordering and balance check.
 - Next, verify live bundler inclusion, delegated owner recovery, opponent denial, proof settlement, gas consumption and refunds through a complete two-wallet Sepolia match. The GhostFleet deployment above is unchanged.
+
+## Simplified onboarding
+
+- Added a four-step `How to start and play` card guide to the lobby: connect, create or join, hide the fleet, fire and win.
+- Updated lobby panel headings and descriptions to make the two entry paths explicit.
+- Expanded the How to play dialog to a four-step wallet-to-win sequence.
+- Added a persistent in-match Next Action card that explains what the player should do in Waiting, Placement, ShotPending, Active and terminal states.
+- Added responsive Playwright coverage for the lobby step guide.
+
+## Smart wallet as the default
+
+- New lobby matches now deploy a dedicated ERC-4337 MatchWallet account instead of storing the EOA as the game player.
+- Public joins and reserved invitation joins use the MatchWallet join path. Reserved matches verify the account owner against the invitation.
+- MatchWallet deployment and join are executed by the owner browser wallet; all subsequent in-match moves can use the temporary two-hour session key.
+- Added a shadcn tooltip beside the Create smart wallet match action and the session actions, explaining per-match account setup, gas funding, owner control and refunds.
+- The match join action now says Join with smart wallet and no longer offers a direct EOA join button.
+- Contract suite passes after the join-flow change: 29 tests.
+- Live redeployment is still required because the currently deployed GhostFleet address predates `joinGameByWallet` and the MatchWallet join flow.
+- Public-room smart-wallet joins remain compatible with the existing deployment. Reserved invitation joins require redeployment so `joinGameByWallet` is available.

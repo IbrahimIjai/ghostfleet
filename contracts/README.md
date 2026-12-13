@@ -93,7 +93,7 @@ The [Zama Foundry template](https://github.com/zama-ai/fhevm-foundry-template) c
 
 ## Quick play on Sepolia
 
-[MatchWallet](src/MatchWallet.sol) is an optional, per-match ERC-4337 account built on [OpenZeppelin Account and SignerECDSA](https://docs.openzeppelin.com/contracts/5.x/accounts). GhostFleet remains the deployed match engine. The connected wallet signs a single creation transaction that deploys the account, hosts or joins a game, authorizes the session and places 0.00001 Sepolia ETH in the account for gas. The service does not sponsor gas. The connected wallet also pays setup fees. No global factory or new game engine deployment is required.
+[MatchWallet](src/MatchWallet.sol) is the default per-match ERC-4337 account built on [OpenZeppelin Account and SignerECDSA](https://docs.openzeppelin.com/contracts/5.x/accounts). GhostFleet remains the deployed match engine. The connected wallet signs a setup transaction that deploys the account and hosts a game, or deploys and joins a public or reserved game, authorizes the session and places 0.00001 Sepolia ETH in the account for gas. The service does not sponsor gas. The connected wallet also pays setup fees. No global factory or new game engine deployment is required.
 
 Use **Create with quick play** or **Join with quick play** for a public room. A creator can reserve a seat for an existing address. That guest must join with the invited address directly because the engine checks the exact caller. The smart wallet address is the player and the encrypted input sender. The input proof still targets GhostFleet. The account delegates user decryption for this game contract only to its permanent owner. The temporary key cannot recover the board.
 

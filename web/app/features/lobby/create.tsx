@@ -1,5 +1,5 @@
 import { chain, ghostFleetAbi } from "@ghostfleet/chain"
-import { Plus } from "lucide-react"
+import { WalletCards } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 import { isAddress, isAddressEqual, parseEventLogs, zeroAddress } from "viem"
@@ -8,9 +8,9 @@ import { Transaction } from "~/components/layout/transaction"
 import { Button } from "~/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { env } from "~/lib/env"
 import { useTransaction } from "~/lib/web3/use-transaction"
-import { QuickPlay } from "../wallet/session"
 import { WalletButton } from "../wallet/wallet"
 
 export function Create() {
@@ -23,12 +23,10 @@ export function Create() {
     !isAddress(invited) ||
     !!(input.trim() && invited === zeroAddress) ||
     !!(address && isAddressEqual(invited, address))
-  function create(quick: boolean) {
+  function create() {
     if (!address || invalid || !isAddress(invited)) return
     tx.run(async () => {
-      const receipt = quick
-        ? await tx.enable(0n, invited)
-        : await tx.send({ functionName: "createGame", args: [invited] })
+      const receipt = await tx.enable(0n, invited)
       const [created] = parseEventLogs({
         abi: ghostFleetAbi,
         eventName: "GameCreated",
@@ -42,7 +40,7 @@ export function Create() {
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        create(false)
+        create()
       }}
     >
       <FieldGroup>
@@ -66,17 +64,21 @@ export function Create() {
           )}
         </Field>
         {address && chainId === chain.id ? (
-          <>
-            <QuickPlay
-              label="Create with quick play"
-              busy={invalid || tx.busy || !env.address}
-              approve={() => create(true)}
-            />
-            <Button variant="outline" type="submit" disabled={invalid || tx.busy || !env.address}>
-              <Plus data-icon="inline-start" />
-              Create match
-            </Button>
-          </>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button type="submit" size="lg" disabled={invalid || tx.busy || !env.address} />
+              }
+            >
+              <WalletCards data-icon="inline-start" />
+              Create smart wallet match
+            </TooltipTrigger>
+            <TooltipContent>
+              Deploys a dedicated per-match account, funds two hours of game moves, and uses a
+              temporary session key. Your browser wallet remains the owner and can stop or refund
+              the account. Network fees still apply.
+            </TooltipContent>
+          </Tooltip>
         ) : (
           <WalletButton />
         )}

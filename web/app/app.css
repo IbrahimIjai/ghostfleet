@@ -399,6 +399,23 @@ body {
 .panel button {
   min-height: 2.8rem;
 }
+.start-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-block: 1.25rem 1.5rem;
+}
+.start-steps [data-slot="card-header"] {
+  gap: 0.5rem;
+}
+.start-steps [data-slot="card-header"] > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block: 0.15rem;
+}
+.start-steps [data-slot="card-description"] {
+  line-height: 1.45;
+}
 
 @media (max-width: 1050px) {
   body {
@@ -443,6 +460,9 @@ body {
   }
   .panels {
     grid-template-columns: 1fr;
+  }
+  .start-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .page {
     padding-block: 2rem;

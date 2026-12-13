@@ -44,4 +44,6 @@ test("theme survives reload and actions work on mobile", async ({ page }) => {
   await page.keyboard.press("Escape")
   await page.getByRole("link", { name: "Enter lobby" }).click()
   await expect(page.getByRole("heading", { name: "Match lobby" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "How to start and play" })).toBeVisible()
+  await expect(page.getByText("Step 4", { exact: true })).toBeVisible()
 })

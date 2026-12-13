@@ -1,5 +1,6 @@
 import { Zap } from "lucide-react"
 import { Button } from "~/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import {
   Dialog,
   DialogClose,
@@ -22,16 +23,28 @@ export function QuickPlay({
 }) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button type="button" size="lg" disabled={busy} />}>
-        <Zap data-icon="inline-start" />
-        {label}
-      </DialogTrigger>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DialogTrigger
+              render={<Button type="button" size="lg" disabled={busy} />}
+            />
+          }
+        >
+          <Zap data-icon="inline-start" />
+          {label}
+        </TooltipTrigger>
+        <TooltipContent>
+          Creates a per-match smart wallet. Moves use a temporary session key for two hours, while
+          your browser wallet remains the owner. It can stop the session and refund unused gas.
+        </TooltipContent>
+      </Tooltip>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Enable quick play?</DialogTitle>
+          <DialogTitle>Use a smart wallet for this match?</DialogTitle>
           <DialogDescription>
-            Approve one transaction for a two-hour smart wallet session in this match. This adds 0.00001
-            Sepolia ETH for gas. You also pay network fees for setup.
+            Create a dedicated account for this match with a two-hour session key. The setup adds
+            0.00001 Sepolia ETH for game operations. Network fees still apply.
           </DialogDescription>
         </DialogHeader>
         <p>

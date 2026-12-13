@@ -317,6 +317,19 @@ export const ghostFleetAbi = [
   },
   {
     "type": "function",
+    "name": "joinGameByWallet",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "resign",
     "inputs": [
       {

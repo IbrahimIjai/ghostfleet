@@ -4,6 +4,7 @@ import { useConnection, WagmiProvider } from "wagmi"
 import { walletConfig } from "./lib/web3/config"
 
 import { clearSessions } from "./lib/web3/smart-account"
+import { TooltipProvider } from "./components/ui/tooltip"
 
 function SessionBoundary() {
   const { address, chainId, status } = useConnection()
@@ -25,8 +26,10 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={walletConfig}>
       <QueryClientProvider client={queries}>
-        <SessionBoundary />
-        {children}
+        <TooltipProvider>
+          <SessionBoundary />
+          {children}
+        </TooltipProvider>
       </QueryClientProvider>
     </WagmiProvider>
   )

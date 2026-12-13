@@ -620,12 +620,19 @@ contract GhostFleetTest is FhevmTest {
     function test_walletJoinRotationExpiryAndRevocation() public {
         address key = makeAddr("session");
         vm.prank(bob.addr);
-        vm.expectRevert(GhostFleet.Unauthorized.selector);
-        new MatchWallet(duel, id, address(0), key);
+        MatchWallet invitedWallet = new MatchWallet(duel, id, address(0), key);
+        vm.prank(bob.addr);
+        invitedWallet.joinMatch();
+        assertEq(game().challenger.wallet, address(invitedWallet));
+        vm.prank(alice.addr);
+        duel.resign(id);
         vm.prank(alice.addr);
         id = duel.createGame(address(0));
         vm.prank(bob.addr);
         MatchWallet wallet = new MatchWallet(duel, id, address(0), key);
+        vm.prank(bob.addr);
+        wallet.joinMatch();
+        assertEq(game().challenger.wallet, address(wallet));
         assertEq(game().challenger.wallet, address(wallet));
         vm.prank(bob.addr);
         wallet.renew(alice.addr);

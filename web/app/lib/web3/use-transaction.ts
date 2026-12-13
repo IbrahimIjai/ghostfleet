@@ -112,6 +112,12 @@ export function useTransaction(wallet?: MatchAccount) {
     const receipt = await ownerSend(data, wallet?.address, budget)
     const created = wallet?.address ?? receipt.contractAddress
     if (!created) throw new Error("No account created")
+    if (!wallet && id !== 0n) {
+      await ownerSend(
+        encodeFunctionData({ abi: matchWalletAbi, functionName: "joinMatch" }),
+        created,
+      )
+    }
     const current = getConnection(walletConfig)
     if (address) rememberAccount(address, created)
     if (current.address === address && current.chainId === chain.id) key.remember(created)
