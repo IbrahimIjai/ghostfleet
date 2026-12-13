@@ -1,14 +1,12 @@
 import type { Game, Player } from "@ghostfleet/chain"
 import { coordinate } from "@ghostfleet/game"
-import { Clock3, Copy, Flag, Radio, ShieldCheck } from "lucide-react"
+import { Clock3, Copy, Flag, ShieldCheck } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import { type Address, zeroAddress } from "viem"
 import { useWatchContractEvent } from "wagmi"
 import { Transaction } from "~/components/layout/transaction"
-import { Badge } from "~/components/ui/badge"
 import { Button, buttonVariants } from "~/components/ui/button"
-import { Card, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import {
   Dialog,
   DialogClose,
@@ -22,7 +20,7 @@ import {
 import { Input } from "~/components/ui/input"
 import { QuickPlay } from "~/features/wallet/session"
 import { WalletButton } from "~/features/wallet/wallet"
-import { contract, explorer, short } from "~/lib/web3/config"
+import { contract, short } from "~/lib/web3/config"
 import { isActive, type MatchAccount } from "~/lib/web3/smart-account"
 import { type Duel, useDuel } from "../hooks/use-duel"
 import { Phase, perspective, timeoutAction } from "../model/game"
@@ -84,37 +82,6 @@ function Resign({ waiting, duel }: { waiting: boolean; duel: Duel }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function Participant({
-  player,
-  label,
-  placement,
-}: {
-  player: Player
-  label: string
-  placement: boolean
-}) {
-  return (
-    <div className="participant">
-      <span>{label}</span>
-      {player.wallet === zeroAddress ? (
-        "Open seat"
-      ) : (
-        <a
-          href={`${explorer}/address/${player.wallet}`}
-          target="_blank"
-          rel="noreferrer"
-          title={player.wallet}
-        >
-          {short(player.wallet)}
-        </a>
-      )}
-      {placement && (
-        <strong>{player.ready ? "Ready" : player.draftId ? "Validating" : "Placing"}</strong>
-      )}
-    </div>
   )
 }
 
@@ -296,25 +263,38 @@ export function Match({
           </span>
         )}
       </div>
-      <Card size="sm" className="next-step">
-        <CardHeader>
-          <Badge variant="outline">{instruction.label}</Badge>
-          <CardTitle>{instruction.title}</CardTitle>
-          <CardDescription>{instruction.description}</CardDescription>
-        </CardHeader>
-      </Card>
-      <div className="players">
-        <Participant player={game.creator} label={host ? "Host · You" : "Host"} placement={placement} />
-        <Participant
-          player={game.challenger}
-          label={self && !host ? "Challenger · You" : "Challenger"}
-          placement={placement}
-        />
-      </div>
+      {!address && !terminal && (
+        <div className="match-action match-action-primary">
+          <div>
+            <strong>Connect to play</strong>
+            <span>Choose your Sepolia wallet to continue.</span>
+          </div>
+          <WalletButton />
+        </div>
+      )}
+      {address && (
+        <div className={`match-action${expired ? " match-action-warning" : ""}`}>
+          <div>
+            <strong>{instruction.title}</strong>
+            <span>{instruction.description}</span>
+          </div>
+          {expired && claim && (
+            <Button disabled={tx.busy || offline} onClick={() => duel.action("claimTimeout")}>
+              {claim}
+            </Button>
+          )}
+        </div>
+      )}
+      {rejected && placement && self && !self.ready && !self.draftId && (
+        <p className="signal" role="alert">Fleet rejected. Adjust your ships and submit again.</p>
+      )}
+      {event && (
+        <p className="signal" role="status">{event}</p>
+      )}
       {wallet && (
         <div className="duel-row session-bar">
           <span>
-            {isActive(wallet) && !terminal ? "Quick play · Auto-resolve on" : "Match wallet"} ·{" "}
+            {isActive(wallet) && !terminal ? "Smart wallet · Auto-resolve on" : "Match wallet"} ·{" "}
             {short(wallet.address)}
           </span>
           <div className="actions">
@@ -338,37 +318,8 @@ export function Match({
         </div>
       )}
       <Transaction tx={tx} />
-      {rejected && placement && self && !self.ready && !self.draftId && (
-        <p role="alert">Fleet rejected. Adjust your ships and submit again.</p>
-      )}
-      {event && (
-        <p className="signal" role="status">
-          {event}
-        </p>
-      )}
-      {!address && !terminal && (
-        <div className="duel-row proof">
-          <p>Connect a wallet on Sepolia to play.</p>
-          <WalletButton />
-        </div>
-      )}
-      {expired && (
-        <div className="duel-row proof">
-          <p>
-            {game.phase === Phase.Active
-              ? "The waiting opponent can claim victory."
-              : "The match can be cancelled without a winner."}
-          </p>
-          {claim && (
-            <Button disabled={tx.busy || offline} onClick={() => duel.action("claimTimeout")}>
-              {claim}
-            </Button>
-          )}
-        </div>
-      )}
       {waiting && !expired && (
         <section className="panel waiting">
-          <Radio aria-hidden="true" />
           <h2>{host ? "Share your match link" : `Challenge from ${short(game.creator.wallet)}`}</h2>
           <p>
             {game.invited === zeroAddress

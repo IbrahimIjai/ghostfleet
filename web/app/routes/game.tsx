@@ -1,7 +1,7 @@
 import { chain } from "@ghostfleet/chain"
 import { useQuery } from "@tanstack/react-query"
 import { ZamaProvider } from "@zama-fhe/react-sdk"
-import { ArrowLeft, ExternalLink } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import { Link, useParams } from "react-router"
 import { useConnection, useReadContract } from "wagmi"
 import { DeploymentNotice } from "~/components/layout/transaction"
@@ -10,7 +10,7 @@ import { Spinner } from "~/components/ui/spinner"
 import { Match } from "~/features/game/components/match"
 import { parseId } from "~/features/game/model/game"
 import { env } from "~/lib/env"
-import { contract, explorer } from "~/lib/web3/config"
+import { contract } from "~/lib/web3/config"
 import { findAccount } from "~/lib/web3/smart-account"
 import { zamaConfig } from "~/lib/zama/config"
 
@@ -22,16 +22,6 @@ export default function GameRoute() {
         <Link className="inline-link" to="/lobby">
           <ArrowLeft size={16} /> Lobby
         </Link>
-        {env.address && (
-          <a
-            className="inline-link"
-            target="_blank"
-            rel="noreferrer"
-            href={`${explorer}/address/${env.address}`}
-          >
-            Sepolia contract <ExternalLink size={14} />
-          </a>
-        )}
       </nav>
       {!id ? (
         <h1>Invalid match ID</h1>

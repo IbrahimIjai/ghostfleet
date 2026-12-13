@@ -92,6 +92,8 @@ Updated:
 
 - `web/app/features/game/components/match.tsx`
 - `web/app/features/game/game.css`
+- `web/app/routes/game.tsx`
+- `web/app/features/game/game.css`
 
 Added a persistent shadcn Card that explains the player's current next action:
 
@@ -306,6 +308,40 @@ Updated:
 - `PROGRESS.md`
 
 Documentation now describes MatchWallet as the default per-match account rather than an optional Quick Play mode.
+
+## Match page simplification
+
+Updated:
+
+- `web/app/features/game/components/match.tsx`
+- `web/app/features/game/game.css`
+- `web/app/routes/game.tsx`
+
+Removed or consolidated:
+
+- Removed the repeated participant wallet/address row from match pages.
+- Removed the separate Next Action Card so the match title and next action are not repeated.
+- Added one compact primary action strip below the match title.
+- Kept wallet connection inside the primary strip instead of adding a separate proof panel.
+- Reduced the waiting-room panel height.
+- Removed the Sepolia contract link from in-match navigation.
+- Kept smart-wallet details in a compact secondary line.
+- Consolidated rejection and recent-shot feedback into single status messages.
+
+The result is a clearer hierarchy:
+
+1. Match number and current turn/result.
+2. One clear next action.
+3. The board or placement interface.
+4. Secondary smart-wallet and transaction controls.
+
+Verified after the match-page changes:
+
+- Typecheck passed.
+- 9 web unit tests passed.
+- 3 game-model tests passed.
+- Production build passed.
+- 4 Playwright browser tests passed.
 
 ## Live deployment status
 

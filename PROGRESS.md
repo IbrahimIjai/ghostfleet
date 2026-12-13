@@ -74,3 +74,14 @@
 - Contract suite passes after the join-flow change: 29 tests.
 - Live redeployment is still required because the currently deployed GhostFleet address predates `joinGameByWallet` and the MatchWallet join flow.
 - Public-room smart-wallet joins remain compatible with the existing deployment. Reserved invitation joins require redeployment so `joinGameByWallet` is available.
+
+## Match page simplification
+
+- Removed the repeated participant wallet row from active matches.
+- Removed the duplicate Next Action card from the match header.
+- Replaced it with one compact action strip containing the one clear next instruction.
+- Removed the Sepolia contract link from the in-match navigation to reduce first-visit noise.
+- Reduced the waiting-room panel height and moved wallet connection into the primary match action strip.
+- Kept smart-wallet details and transaction status in compact secondary areas.
+- Consolidated rejection and recent-shot feedback into single status messages.
+- Verified typecheck, unit tests, production build and 4 Playwright browser tests after the layout changes.

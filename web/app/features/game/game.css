@@ -34,7 +34,45 @@
 }
 .duel .match-head h1 {
   font-size: clamp(2.3rem, 5.6vw, 4rem);
-  margin: 0.14em 0 0;
+  margin: 0.12em 0 0;
+}
+.match-head {
+  margin-bottom: 0.85rem;
+}
+.match-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+}
+.match-action > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.match-action strong {
+  font-size: 1rem;
+}
+.match-action span {
+  color: var(--muted-foreground);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.match-action-primary {
+  border-color: var(--primary);
+}
+.match-action-warning {
+  border-color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 7%, var(--card));
+}
+.match-action button,
+.match-action > button {
+  flex-shrink: 0;
 }
 .match-head > div {
   min-width: 0;
@@ -114,7 +152,7 @@
   margin-bottom: 0.3rem;
 }
 .waiting {
-  padding-block: clamp(2.5rem, 9vh, 6rem);
+  padding-block: clamp(1.25rem, 4vh, 2.5rem);
   text-align: center;
 }
 .waiting > svg {
@@ -257,6 +295,18 @@
   color: var(--primary);
 }
 @media (max-width: 740px) {
+  .match-action {
+    align-items: flex-start;
+  }
+  .match-action-primary {
+    flex-direction: column;
+  }
+  .match-action-primary button {
+    width: 100%;
+  }
+  .match-action > button {
+    width: 100%;
+  }
   .battle,
   .placement {
     grid-template-columns: minmax(0, 1fr);
@@ -310,7 +360,9 @@
   }
 }
 .session-bar {
-  margin-block: 1rem;
+  margin-block: 0 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
   font:
     600 0.8rem ui-monospace,
     monospace;

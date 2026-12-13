@@ -9,6 +9,10 @@
 .codestudio/
 codestudio/
 
+# Local conversation logs
+codex-chat.md
+codex-chat-updates.md
+
 # Local credentials and deployment output
 .env
 .env.*
