@@ -1,0 +1,14 @@
+**/.env*
+**/codex-chat*.md
+**/.git
+**/.agents
+**/.agent
+**/.claude
+**/.codex
+**/.codeartsdoer
+**/.codestudio
+**/AGENTS.md
+contracts/
+**/broadcast/
+**/test-results/
+**/playwright-report/

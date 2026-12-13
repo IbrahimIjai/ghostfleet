@@ -4,10 +4,6 @@ pragma solidity ^0.8.27;
 import {FHE, ebool, euint8, euint64, externalEbool, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
-interface IMatchWalletDetails {
-    function details() external view returns (address, address, uint256, address, uint48);
-}
-
 contract GhostFleet is ZamaEthereumConfig {
     enum Phase {
         Waiting,
@@ -114,29 +110,10 @@ contract GhostFleet is ZamaEthereumConfig {
         if (msg.sender == g.creator.wallet || (g.invited != address(0) && msg.sender != g.invited)) {
             revert Unauthorized();
         }
-        _join(id, g, msg.sender);
-    }
-
-    function joinGameByWallet(uint256 id) external {
-        Game storage g = _game(id);
-        _requirePhase(g, Phase.Waiting);
-        if (msg.sender.code.length == 0) revert Unauthorized();
-        try IMatchWalletDetails(msg.sender).details() returns (
-            address owner, address engine, uint256 matchId, address, uint48
-        ) {
-            if (engine != address(this) || matchId != id) revert Unauthorized();
-            if (g.invited != address(0) && g.invited != owner) revert Unauthorized();
-        } catch {
-            revert Unauthorized();
-        }
-        _join(id, g, msg.sender);
-    }
-
-    function _join(uint256 id, Game storage g, address challenger) private {
-        g.challenger.wallet = challenger;
+        g.challenger.wallet = msg.sender;
         g.phase = Phase.Placement;
         g.deadline = block.timestamp + WINDOW;
-        emit PlayerJoined(id, challenger);
+        emit PlayerJoined(id, msg.sender);
     }
 
     function _ship(Ship calldata ship, bytes calldata proof, uint8 length) private returns (euint64 mask, ebool valid) {

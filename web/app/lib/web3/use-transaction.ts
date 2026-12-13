@@ -1,6 +1,7 @@
 import {
   chain,
   type DuelWrite,
+  type Game,
   type ghostFleetAbi,
   matchWalletAbi,
   matchWalletBytecode,
@@ -14,11 +15,19 @@ import {
   encodeFunctionData,
   type Hash,
   type Hex,
+  isAddressEqual,
   zeroAddress,
 } from "viem"
 import { useConnection } from "wagmi"
-import { getConnection, sendTransaction, waitForTransactionReceipt, writeContract } from "wagmi/actions"
+import {
+  estimateGas,
+  getConnection,
+  sendTransaction,
+  waitForTransactionReceipt,
+  writeContract,
+} from "wagmi/actions"
 import { contract, walletConfig } from "./config"
+import { readInvitation } from "./invitation"
 import {
   budget,
   forgetSession,
@@ -93,31 +102,48 @@ export function useTransaction(wallet?: MatchAccount) {
     if (receipt.status !== "success") throw new Error("Transaction reverted")
     return receipt
   }
-  async function ownerSend(data: Hex, to?: Address, value = 0n) {
+  async function ownerSend(data: Hex, to?: Address, value = 0n, gas?: bigint) {
     if (!address || !connected()) throw new Error("Wallet changed")
     setStage("Confirm in your wallet")
     return confirm(
-      await sendTransaction(walletConfig, { account: address, chainId: chain.id, to, data, value }),
+      await sendTransaction(walletConfig, { account: address, chainId: chain.id, to, data, value, gas }),
     )
   }
-  async function enable(id = 0n, invited: Address = zeroAddress) {
+  async function enable(id = 0n, invited: Address = zeroAddress, room?: Game) {
     const key = startSession()
+    const seat = room && room.invited !== zeroAddress ? room.invited : undefined
+    if (seat && room) {
+      const owner = await readInvitation(room)
+      if (!owner || !address || !isAddressEqual(owner, address)) throw new Error("Invalid invitation")
+    }
     const data = wallet
       ? encodeFunctionData({ abi: matchWalletAbi, functionName: "renew", args: [key.address] })
-      : encodeDeployData({
-          abi: matchWalletAbi,
-          bytecode: matchWalletBytecode,
-          args: [contract().address, id, invited, key.address],
-        })
-    const receipt = await ownerSend(data, wallet?.address, budget)
-    const created = wallet?.address ?? receipt.contractAddress
-    if (!created) throw new Error("No account created")
-    if (!wallet && id !== 0n) {
-      await ownerSend(
-        encodeFunctionData({ abi: matchWalletAbi, functionName: "joinMatch" }),
-        created,
-      )
+      : seat
+        ? encodeFunctionData({
+            abi: matchWalletAbi,
+            functionName: "acceptInvitation",
+            args: [id, key.address],
+          })
+        : encodeDeployData({
+            abi: matchWalletAbi,
+            bytecode: matchWalletBytecode,
+            args: [contract().address, id, invited, key.address],
+          })
+    let gas: bigint | undefined
+    if (seat && address) {
+      setStage("Checking the reserved seat and gas estimate")
+      const estimate = await estimateGas(walletConfig, {
+        chainId: chain.id,
+        account: address,
+        to: seat,
+        data,
+        value: budget,
+      })
+      gas = (estimate * 120n + 99n) / 100n
     }
+    const receipt = await ownerSend(data, wallet?.address ?? seat, budget, gas)
+    const created = wallet?.address ?? seat ?? receipt.contractAddress
+    if (!created) throw new Error("No account created")
     const current = getConnection(walletConfig)
     if (address) rememberAccount(address, created)
     if (current.address === address && current.chainId === chain.id) key.remember(created)

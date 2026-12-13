@@ -13,12 +13,14 @@ import {
   type Hash,
   type Hex,
   http,
+  keccak256,
   parseEther,
   zeroHash,
 } from "viem"
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 import { sepolia } from "viem/chains"
 import type { ghostFleetAbi } from "../packages/chain/src/generated/ghostFleet"
+import type { matchWalletAbi } from "../packages/chain/src/generated/matchWallet"
 
 const fork = spawn(
   "anvil",
@@ -89,23 +91,65 @@ async function run() {
     await host.deployContract({ abi, bytecode: bytecode.object }),
   )
   assert(address)
-  stage = "creating and joining a local duel"
-  await confirm(
-    await host.writeContract({
-      abi,
-      address,
-      functionName: "createGame",
-      args: [guest.account.address],
+  const {
+    abi: accountAbi,
+    bytecode: walletCode,
+    deployedBytecode,
+  }: {
+    abi: typeof matchWalletAbi
+    bytecode: { object: Hex }
+    deployedBytecode: { object: Hex }
+  } = JSON.parse(await readFile("contracts/out/MatchWallet.sol/MatchWallet.json", "utf8"))
+  stage = "creating a reserved smart wallet match"
+  const created = await confirm(
+    await host.deployContract({
+      abi: accountAbi,
+      bytecode: walletCode.object,
+      args: [address, 0n, guest.account.address, wallet().account.address],
+      value: parseEther("0.00001"),
     }),
   )
-  await confirm(await guest.writeContract({ abi, address, functionName: "joinGame", args: [1n] }))
-
+  assert(created.contractAddress)
+  const runtime = await client.getCode({ address: created.contractAddress })
+  assert(runtime)
+  assert.equal(keccak256(runtime), keccak256(deployedBytecode.object))
+  const { invited } = await client.readContract({ abi, address, functionName: "getGame", args: [1n] })
+  stage = "activating the reserved seat"
+  const joined = await confirm(
+    await guest.writeContract({
+      abi: accountAbi,
+      address: invited,
+      functionName: "acceptInvitation",
+      args: [1n, wallet().account.address],
+      value: parseEther("0.00001"),
+    }),
+  )
+  const room = await client.readContract({ abi, address, functionName: "getGame", args: [1n] })
+  assert.equal(
+    room.creator.wallet.toLowerCase(),
+    created.contractAddress.toLowerCase(),
+    "Unexpected host",
+  )
+  assert.equal(room.challenger.wallet, invited)
+  const [owner, engine, id] = await client.readContract({
+    abi: accountAbi,
+    address: invited,
+    functionName: "details",
+  })
+  assert.equal(owner, guest.account.address)
+  assert.equal(engine.toLowerCase(), address.toLowerCase())
+  assert.equal(id, 1n)
+  console.info(
+    "Reserved match created and joined on fork. Gas used",
+    String(created.gasUsed),
+    String(joined.gasUsed),
+  )
   stage = "encrypting a synthetic fleet with the Sepolia relayer"
   const sdk = new ZamaSDK(
     createConfig({
       chains: [fhe],
       publicClient: createPublicClient({ chain: sepolia, transport: http(fhe.network) }),
-      walletClient: host,
+      walletClient: guest,
       storage: new MemoryStorage(),
       relayers: { [fhe.id]: node() },
       telemetry: "off",
@@ -120,7 +164,7 @@ async function run() {
     const { encryptedValues: handles, inputProof } = await sdk.encrypt(
       {
         contractAddress: address,
-        userAddress: host.account.address,
+        userAddress: invited,
         values,
       },
       { timeout: 90000 },
@@ -133,17 +177,22 @@ async function run() {
     })
     stage = "verifying encrypted inputs against the forked hosts"
     const receipt = await confirm(
-      await host.writeContract({
-        abi,
-        address,
+      await guest.writeContract({
+        abi: accountAbi,
+        address: invited,
         functionName: "submitFleet",
-        args: [1n, [ship(0), ship(3), ship(6)], inputProof],
+        args: [[ship(0), ship(3), ship(6)], inputProof],
       }),
     )
-    const { creator } = await client.readContract({ abi, address, functionName: "getGame", args: [1n] })
-    assert.notEqual(creator.validity, zeroHash)
-    assert.notEqual(creator.board, zeroHash)
-    assert(creator.draftId > 0n && !creator.ready)
+    const { challenger } = await client.readContract({
+      abi,
+      address,
+      functionName: "getGame",
+      args: [1n],
+    })
+    assert.notEqual(challenger.validity, zeroHash)
+    assert.notEqual(challenger.board, zeroHash)
+    assert(challenger.draftId > 0n && !challenger.ready)
     console.info(
       `Input proof accepted on fork. Placement used ${receipt.gasUsed} gas. Validation pending.`,
     )

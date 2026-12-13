@@ -1,1 +1,25 @@
-{"files":{"includes":["**","!!**/node_modules","!!**/build","!!**/.react-router","!!contracts","!!**/generated","!!**/test-results","!!**/playwright-report","!!**/.git","!!.agents","!!.claude","!!.codestudio","!!.codeartsdoer","!!skills-lock.json"]},"formatter":{"indentStyle":"space","lineWidth":105},"javascript":{"formatter":{"semicolons":"asNeeded"}},"css":{"parser":{"tailwindDirectives":true}}}
+{
+  "files": {
+    "includes": [
+      "**",
+      "!!**/node_modules",
+      "!!**/build",
+      "!!**/.react-router",
+      "!!contracts",
+      "!!**/generated",
+      "!!**/test-results",
+      "!!**/playwright-report",
+      "!!**/.git",
+      "!!.agents",
+      "!!.claude",
+      "!!.codestudio",
+      "!!.codeartsdoer",
+      "!!skills-lock.json",
+      "!!AGENTS.md",
+      "!!codex-chat*.md"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 105 },
+  "javascript": { "formatter": { "semicolons": "asNeeded" } },
+  "css": { "parser": { "tailwindDirectives": true } }
+}

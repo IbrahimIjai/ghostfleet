@@ -1,10 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { type ReactNode, useEffect, useState } from "react"
 import { useConnection, WagmiProvider } from "wagmi"
-import { walletConfig } from "./lib/web3/config"
-
-import { clearSessions } from "./lib/web3/smart-account"
 import { TooltipProvider } from "./components/ui/tooltip"
+import { walletConfig } from "./lib/web3/config"
+import { clearSessions } from "./lib/web3/smart-account"
 
 function SessionBoundary() {
   const { address, chainId, status } = useConnection()

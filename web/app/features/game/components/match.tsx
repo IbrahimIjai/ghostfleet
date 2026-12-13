@@ -3,7 +3,7 @@ import { coordinate } from "@ghostfleet/game"
 import { Clock3, Copy, Flag, ShieldCheck } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
-import { type Address, zeroAddress } from "viem"
+import { type Address, isAddressEqual, zeroAddress } from "viem"
 import { useWatchContractEvent } from "wagmi"
 import { Transaction } from "~/components/layout/transaction"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -126,8 +126,10 @@ function nextInstruction(game: Game, address: Address | undefined, expired: bool
       title: "Time to resolve",
       description:
         game.phase === Phase.Active
-          ? "Your opponent can claim victory now."
-          : "Cancel the expired match or resolve the pending action.",
+          ? self && !myTurn
+            ? "Claim victory before leaving the match."
+            : "Only the waiting player can claim victory."
+          : "Cancel the expired match. No winner will be awarded.",
     }
   }
   if (terminal) {
@@ -204,7 +206,9 @@ export function Match({
   address,
   offline,
   wallet,
+  invitee,
 }: {
+  invitee?: Address
   wallet?: MatchAccount
   id: bigint
   game: Game
@@ -215,6 +219,7 @@ export function Match({
   const { tx } = duel
   const { self, host, terminal, invited } = perspective(game, address)
   const { time, expired } = useCountdown(game.deadline)
+  const canJoin = invitee ? !!address && isAddressEqual(address, invitee) : invited
   const waiting = game.phase === Phase.Waiting
   const placement = game.phase === Phase.Placement
   const disabled = tx.busy || expired || offline
@@ -286,10 +291,14 @@ export function Match({
         </div>
       )}
       {rejected && placement && self && !self.ready && !self.draftId && (
-        <p className="signal" role="alert">Fleet rejected. Adjust your ships and submit again.</p>
+        <p className="signal" role="alert">
+          Fleet rejected. Adjust your ships and submit again.
+        </p>
       )}
       {event && (
-        <p className="signal" role="status">{event}</p>
+        <p className="signal" role="status">
+          {event}
+        </p>
       )}
       {wallet && (
         <div className="duel-row session-bar">
@@ -301,6 +310,7 @@ export function Match({
             {!terminal && !expired && !isActive(wallet) && (
               <QuickPlay
                 label="Renew session"
+                renew
                 busy={tx.busy || offline}
                 approve={() =>
                   tx.run(async () => {
@@ -324,21 +334,27 @@ export function Match({
           <p>
             {game.invited === zeroAddress
               ? "Any other Sepolia wallet can join this match."
-              : `Reserved for ${short(game.invited)}. Only this wallet can join.`}
+              : `Reserved for ${short(invitee ?? game.invited)}. Only this wallet can join.`}
           </p>
           {host ? (
             <Invite />
-          ) : address && invited ? (
+          ) : address && canJoin ? (
             <div className="actions join-actions">
-              <QuickPlay
-                label="Join with smart wallet"
-                busy={disabled}
-                approve={() =>
-                  tx.run(async () => {
-                    await tx.enable(id)
-                  })
-                }
-              />
+              {game.invited !== zeroAddress && !invitee ? (
+                <Button disabled={disabled} onClick={() => duel.action("joinGame")}>
+                  Join with invited wallet
+                </Button>
+              ) : (
+                <QuickPlay
+                  label="Join with smart wallet"
+                  busy={disabled}
+                  approve={() =>
+                    tx.run(async () => {
+                      await tx.enable(id, zeroAddress, game)
+                    })
+                  }
+                />
+              )}
             </div>
           ) : null}
         </section>

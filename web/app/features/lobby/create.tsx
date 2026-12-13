@@ -63,20 +63,22 @@ export function Create() {
             </FieldDescription>
           )}
         </Field>
+        <FieldDescription>
+          Setup deposits 0.00001 Sepolia ETH for gas plus network fees. Your two-hour session can play
+          moves and verify proofs. Stop it to reclaim unused gas.
+        </FieldDescription>
         {address && chainId === chain.id ? (
           <Tooltip>
             <TooltipTrigger
-              render={
-                <Button type="submit" size="lg" disabled={invalid || tx.busy || !env.address} />
-              }
+              render={<Button type="submit" size="lg" disabled={invalid || tx.busy || !env.address} />}
             >
               <WalletCards data-icon="inline-start" />
               Create smart wallet match
             </TooltipTrigger>
             <TooltipContent>
-              Deploys a dedicated per-match account, funds two hours of game moves, and uses a
-              temporary session key. Your browser wallet remains the owner and can stop or refund
-              the account. Network fees still apply.
+              Deploys a dedicated per-match account, sets up a two-hour session, and uses a temporary
+              session key. Your browser wallet remains the owner and can stop or refund the account.
+              Network fees still apply.
             </TooltipContent>
           </Tooltip>
         ) : (

@@ -1,1 +1,1 @@
-export {sepolia as chain} from "viem/chains"
+export { sepolia as chain } from "viem/chains"

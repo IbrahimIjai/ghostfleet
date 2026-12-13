@@ -35,7 +35,7 @@ bun install --frozen-lockfile
 bun run contracts:test:fork
 ```
 
-This command reads Sepolia state from the SDK's public RPC and starts a local Anvil fork. Two temporary wallets deploy, create and join a duel on the fork. The SDK encrypts a synthetic layout locally and requests an input proof from the Sepolia relayer. All signed transactions go to the loopback RPC. No funded account or private key configuration is needed.
+This command reads Sepolia state from the SDK's public RPC and starts a local Anvil fork. Two temporary wallets deploy the engine, create a reserved smart wallet match and activate the guest account on the fork. The SDK encrypts a synthetic layout for the guest account locally and requests an input proof from the Sepolia relayer. All signed transactions go to the loopback RPC. No funded account or private key configuration is needed.
 
 The check passes when `submitFleet` accepts the nine encrypted inputs and leaves a pending validation request. The reported gas is a fork measurement. Sepolia's coprocessors do not process fork transactions, so public decryption, fleet acceptance and owner recovery still need live testing.
 
@@ -95,7 +95,11 @@ The [Zama Foundry template](https://github.com/zama-ai/fhevm-foundry-template) c
 
 [MatchWallet](src/MatchWallet.sol) is the default per-match ERC-4337 account built on [OpenZeppelin Account and SignerECDSA](https://docs.openzeppelin.com/contracts/5.x/accounts). GhostFleet remains the deployed match engine. The connected wallet signs a setup transaction that deploys the account and hosts a game, or deploys and joins a public or reserved game, authorizes the session and places 0.00001 Sepolia ETH in the account for gas. The service does not sponsor gas. The connected wallet also pays setup fees. No global factory or new game engine deployment is required.
 
-Use **Create with quick play** or **Join with quick play** for a public room. A creator can reserve a seat for an existing address. That guest must join with the invited address directly because the engine checks the exact caller. The smart wallet address is the player and the encrypted input sender. The input proof still targets GhostFleet. The account delegates user decryption for this game contract only to its permanent owner. The temporary key cannot recover the board.
+Use **Create smart wallet match** and **Join with smart wallet**. A public challenger deploys its wallet and joins in one transaction. In a reserved match the host creates an [OpenZeppelin clone](https://docs.openzeppelin.com/contracts/5.x/api/proxy#Clones) pointing to the host account's fixed implementation. The guest has independent storage. The clone's immutable arguments bind the invited owner, game engine and host. GhostFleet reserves that exact clone address. The browser validates the implementation hash and complete clone bytecode before asking the guest to fund it.
+
+Only the invited owner can call `acceptInvitation` once. The clone verifies the host and seat in the specified room, initializes the session and Zama configuration, grants owner delegation and calls the engine's existing `joinGame`. A failed join rolls back the setup and gas deposit. Earlier invitations to a browser wallet address still require that exact wallet to join directly.
+
+The smart wallet is the player and encrypted input sender. The input proof targets GhostFleet. The account delegates user decryption for this game contract only to its permanent owner. The temporary key cannot recover the board.
 
 The app generates a two-hour ECDSA signer in memory and uses Viem with EntryPoint v0.8 and the public Pimlico Sepolia bundler. The bundler sees public operations, including ciphertexts and proofs. The session can submit a fleet, settle individual proofs or both pending fleet proofs, fire, and claim a timeout for this match. The account has no general call or transfer method. An exposed session key could play moves or exhaust the smart wallet gas balance. Keep the connected account and browser secure.
 

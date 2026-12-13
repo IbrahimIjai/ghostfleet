@@ -2,7 +2,7 @@
 
 ## OpenZeppelin Contracts
 
-[OpenZeppelin Contracts v5.6.1](https://github.com/OpenZeppelin/openzeppelin-contracts/tree/5fd1781b1454fd1ef8e722282f86f9293cacf256) supplies the ERC-4337 Account base, SignerECDSA, validation utilities and EntryPoint types that are compiled into MatchWallet. The game-specific authorization policy, session lifecycle and bounded game calls are GhostFleet code. The Soldeer alias keeps this version separate from the Foundry template's existing pins.
+[OpenZeppelin Contracts v5.6.1](https://github.com/OpenZeppelin/openzeppelin-contracts/tree/5fd1781b1454fd1ef8e722282f86f9293cacf256) supplies the ERC-4337 Account base, SignerECDSA, Clones, validation utilities and EntryPoint types that are compiled into MatchWallet. The game-specific authorization policy, session lifecycle and bounded game calls are GhostFleet code. The Soldeer alias keeps this version separate from the Foundry template's existing pins.
 
 The MIT License (MIT)
 

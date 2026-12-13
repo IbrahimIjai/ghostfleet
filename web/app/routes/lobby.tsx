@@ -1,12 +1,13 @@
 import { chain, ghostFleetAbi } from "@ghostfleet/chain"
+import { useQueries } from "@tanstack/react-query"
 import { ArrowRight, Crosshair, ExternalLink, Link2, Ship, WalletCards } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { isAddressEqual, zeroAddress } from "viem"
 import { useConnection, useReadContract, useReadContracts } from "wagmi"
 import { DeploymentNotice } from "~/components/layout/transaction"
-import { Button } from "~/components/ui/button"
 import { Badge } from "~/components/ui/badge"
+import { Button } from "~/components/ui/button"
 import { Card, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
@@ -14,6 +15,7 @@ import { Phase, parseId } from "~/features/game/model/game"
 import { Create } from "~/features/lobby/create"
 import { env } from "~/lib/env"
 import { contract, explorer, short } from "~/lib/web3/config"
+import { invitationQuery } from "~/lib/web3/invitation"
 import { knownAccount } from "~/lib/web3/smart-account"
 
 function StartSteps() {
@@ -141,6 +143,9 @@ function OpenRooms() {
     query: { enabled: ids.length > 0, refetchInterval: 12000 },
   })
   const { address } = useConnection()
+  const invitations = useQueries({
+    queries: games.data?.map(({ result }) => invitationQuery(result)) ?? [],
+  })
   const rooms = games.data?.flatMap(({ result: g }, i) => {
     if (!g) return []
     const playing =
@@ -148,7 +153,7 @@ function OpenRooms() {
       [g.creator.wallet, g.challenger.wallet].some(
         (player) => isAddressEqual(address, player) || knownAccount(address, player),
       )
-    const invited = address && isAddressEqual(g.invited, address)
+    const invited = address && isAddressEqual(invitations[i]?.data ?? g.invited, address)
     const waiting = g.phase === Phase.Waiting && Number(g.deadline) * 1000 > Date.now()
     if (!playing && !(waiting && (invited || g.invited === zeroAddress))) return []
     const label = playing

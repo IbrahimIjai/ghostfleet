@@ -559,7 +559,7 @@ contract GhostFleetTest is FhevmTest {
         address session = makeAddr("session");
         vm.deal(alice.addr, 1 ether);
         vm.prank(alice.addr);
-        MatchWallet wallet = new MatchWallet{value: 0.00001 ether}(duel, 0, bob.addr, session);
+        MatchWallet wallet = new MatchWallet{value: 0.00001 ether}(duel, 0, address(0), session);
         assertEq(address(wallet).balance, 0.00001 ether);
         address entry = address(wallet.entryPoint());
         id = duel.gameCount();
@@ -598,7 +598,7 @@ contract GhostFleetTest is FhevmTest {
 
     function test_walletBatchRequiresBothProofs() public {
         vm.prank(alice.addr);
-        MatchWallet wallet = new MatchWallet(duel, 0, bob.addr, makeAddr("session"));
+        MatchWallet wallet = new MatchWallet(duel, 0, address(0), makeAddr("session"));
         id = duel.gameCount();
         join();
         (GhostFleet.Ship[3] memory ships, bytes memory proof) = inputs(address(wallet), layout());
@@ -617,22 +617,87 @@ contract GhostFleetTest is FhevmTest {
         vm.stopPrank();
     }
 
+    function reserve() private returns (MatchWallet guest) {
+        address key = makeAddr("hostSession");
+        vm.prank(alice.addr);
+        new MatchWallet(duel, 0, bob.addr, key);
+        id = duel.gameCount();
+        guest = MatchWallet(payable(game().invited));
+    }
+
+    function test_reservedWalletOnlyInviteeActivatesOnce() public {
+        MatchWallet guest = reserve();
+        address key = makeAddr("guestSession");
+        vm.prank(alice.addr);
+        vm.expectRevert(MatchWallet.Unauthorized.selector);
+        guest.acceptInvitation(id, key);
+        vm.startPrank(bob.addr);
+        vm.expectRevert(GhostFleet.Unauthorized.selector);
+        duel.joinGame(id);
+        vm.expectRevert(MatchWallet.InvalidMatch.selector);
+        guest.acceptInvitation(1, key);
+        vm.expectRevert(MatchWallet.InvalidMatch.selector);
+        new MatchWallet(duel, id, address(0), key);
+        vm.deal(bob.addr, 1 ether);
+        guest.acceptInvitation{value: 0.00001 ether}(id, key);
+        vm.expectRevert(MatchWallet.InvalidMatch.selector);
+        guest.acceptInvitation(id, key);
+        vm.stopPrank();
+        assertEq(game().challenger.wallet, address(guest));
+        (address owner, address engine, uint256 matchId, address signer,) = guest.details();
+        assertEq(owner, bob.addr);
+        assertEq(engine, address(duel));
+        assertEq(matchId, id);
+        assertEq(signer, key);
+        (GhostFleet.Ship[3] memory ships, bytes memory proof) = inputs(address(guest), layout());
+        vm.prank(address(guest.entryPoint()));
+        guest.submitFleet(ships, proof);
+        settle(game().challenger, true);
+        bytes32 board = euint64.unwrap(game().challenger.board);
+        assertTrue(_acl.isHandleDelegatedForUserDecryption(address(guest), bob.addr, address(duel), board));
+        assertFalse(_acl.isHandleDelegatedForUserDecryption(address(guest), alice.addr, address(duel), board));
+        assertFalse(_acl.isHandleDelegatedForUserDecryption(address(guest), key, address(duel), board));
+        vm.mockCall(
+            address(guest.entryPoint()), abi.encodeWithSignature("balanceOf(address)", address(guest)), abi.encode(0)
+        );
+        vm.prank(bob.addr);
+        guest.revoke();
+        assertEq(bob.addr.balance, 1 ether);
+    }
+
+    function test_expiredSeatRollsBackFundingAndSession() public {
+        MatchWallet guest = reserve();
+        vm.warp(game().deadline);
+        vm.deal(bob.addr, 1 ether);
+        address key = makeAddr("guestSession");
+        vm.prank(bob.addr);
+        vm.expectRevert(GhostFleet.Expired.selector);
+        guest.acceptInvitation{value: 0.00001 ether}(id, key);
+        assertEq(bob.addr.balance, 1 ether);
+        assertEq(address(guest).balance, 0);
+        assertEq(guest.signer(), address(0));
+    }
+
+    function test_publicWalletRejectsSameOwnerAndSecondGuest() public {
+        address key = makeAddr("session");
+        vm.startPrank(alice.addr);
+        new MatchWallet(duel, 0, address(0), key);
+        id = duel.gameCount();
+        vm.expectRevert(MatchWallet.InvalidMatch.selector);
+        new MatchWallet(duel, id, address(0), key);
+        vm.stopPrank();
+        vm.prank(bob.addr);
+        new MatchWallet(duel, id, address(0), key);
+        vm.expectRevert(GhostFleet.WrongPhase.selector);
+        new MatchWallet(duel, id, address(0), key);
+    }
+
     function test_walletJoinRotationExpiryAndRevocation() public {
         address key = makeAddr("session");
-        vm.prank(bob.addr);
-        MatchWallet invitedWallet = new MatchWallet(duel, id, address(0), key);
-        vm.prank(bob.addr);
-        invitedWallet.joinMatch();
-        assertEq(game().challenger.wallet, address(invitedWallet));
-        vm.prank(alice.addr);
-        duel.resign(id);
         vm.prank(alice.addr);
         id = duel.createGame(address(0));
         vm.prank(bob.addr);
         MatchWallet wallet = new MatchWallet(duel, id, address(0), key);
-        vm.prank(bob.addr);
-        wallet.joinMatch();
-        assertEq(game().challenger.wallet, address(wallet));
         assertEq(game().challenger.wallet, address(wallet));
         vm.prank(bob.addr);
         wallet.renew(alice.addr);

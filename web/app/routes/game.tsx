@@ -11,6 +11,7 @@ import { Match } from "~/features/game/components/match"
 import { parseId } from "~/features/game/model/game"
 import { env } from "~/lib/env"
 import { contract } from "~/lib/web3/config"
+import { invitationQuery } from "~/lib/web3/invitation"
 import { findAccount } from "~/lib/web3/smart-account"
 import { zamaConfig } from "~/lib/zama/config"
 
@@ -44,6 +45,7 @@ function Room({ id }: { id: bigint }) {
     query: { refetchInterval: 5000, retry: 1 },
   })
   const game = room.data
+  const seat = useQuery(invitationQuery(game))
   const session = useQuery({
     queryKey: [
       "match-account",
@@ -79,13 +81,15 @@ function Room({ id }: { id: bigint }) {
         <p role="alert">Connection interrupted. Showing the last confirmed state. Reconnecting…</p>
       )}
       {session.isError && <p role="alert">Could not check for your smart wallet. Retrying…</p>}
+      {seat.isError && <p role="alert">Could not verify the reserved seat. Reload to retry.</p>}
       <Match
         key={`${address}-${chainId}-${status}`}
         id={id}
         game={room.data}
         address={session.data?.address ?? player}
         wallet={session.data ?? undefined}
-        offline={room.isError}
+        invitee={seat.data ?? undefined}
+        offline={room.isError || session.isLoading || session.isError || seat.isLoading || seat.isError}
       />
     </ZamaProvider>
   )

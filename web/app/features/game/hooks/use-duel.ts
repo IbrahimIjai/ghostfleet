@@ -79,6 +79,9 @@ export function useDuel(
       const current = await latest()
       if (
         current.phase !== Phase.Placement ||
+        Date.now() >= Number(current.deadline) * 1000 ||
+        current.creator.validity !== creator.validity ||
+        current.challenger.validity !== challenger.validity ||
         current.creator.draftId !== creator.draftId ||
         current.challenger.draftId !== challenger.draftId
       )

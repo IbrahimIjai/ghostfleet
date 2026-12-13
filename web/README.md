@@ -1,21 +1,7 @@
-# React Router + shadcn/ui
+# GhostFleet web
 
-This is a template for a new React Router project with React, TypeScript, and shadcn/ui.
+Use Bun from the repository root. Run `bun install --frozen-lockfile` and `bun run dev`. The chain package supplies the Sepolia address. No deployer key belongs in this workspace.
 
-## Adding components
+Use the shadcn CLI from the root for new primitives, for example `bunx shadcn@4.24.1 add --cwd web button`. The existing components are in `app/components/ui`.
 
-To add components to your app, run the following command:
-
-```bash
-npx shadcn@latest add button
-```
-
-This will place the ui components in the `components` directory.
-
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
-```
+Run `bun run build` to produce the static SPA in `web/build/client`. Deploy only those assets and the routing and isolation settings from `web/vercel.json`. Check direct links to `/rules`, `/lobby` and `/game/:id` after deployment.

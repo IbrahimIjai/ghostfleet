@@ -1,6 +1,5 @@
 import { Zap } from "lucide-react"
 import { Button } from "~/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import {
   Dialog,
   DialogClose,
@@ -11,40 +10,41 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog"
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 
 export function QuickPlay({
   label,
   busy,
   approve,
+  renew = false,
 }: {
   label: string
   busy: boolean
   approve: () => void
+  renew?: boolean
 }) {
   return (
     <Dialog>
       <Tooltip>
         <TooltipTrigger
-          render={
-            <DialogTrigger
-              render={<Button type="button" size="lg" disabled={busy} />}
-            />
-          }
+          render={<DialogTrigger render={<Button type="button" size="lg" disabled={busy} />} />}
         >
           <Zap data-icon="inline-start" />
           {label}
         </TooltipTrigger>
         <TooltipContent>
-          Creates a per-match smart wallet. Moves use a temporary session key for two hours, while
-          your browser wallet remains the owner. It can stop the session and refund unused gas.
+          Moves use a temporary session key for two hours, while your browser wallet remains the owner.
+          It can stop the session and refund unused gas.
         </TooltipContent>
       </Tooltip>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Use a smart wallet for this match?</DialogTitle>
+          <DialogTitle>{renew ? "Renew your session?" : "Join with a smart wallet?"}</DialogTitle>
           <DialogDescription>
-            Create a dedicated account for this match with a two-hour session key. The setup adds
-            0.00001 Sepolia ETH for game operations. Network fees still apply.
+            {renew
+              ? "Replace the previous key and deposit another 0.00001 Sepolia ETH for gas."
+              : "Activate a dedicated account and deposit 0.00001 Sepolia ETH for gas."}{" "}
+            The session lasts two hours. Network fees still apply.
           </DialogDescription>
         </DialogHeader>
         <p>
