@@ -5,7 +5,9 @@ import { Button } from "~/components/ui/button"
 import { WalletButton } from "~/features/wallet/wallet"
 
 export function Header() {
-  const [dark, setDark] = useState(() => typeof document === "undefined" || document.documentElement.classList.contains("dark"))
+  const [dark, setDark] = useState(
+    () => typeof document === "undefined" || document.documentElement.classList.contains("dark"),
+  )
 
   function toggleTheme() {
     const next = !dark

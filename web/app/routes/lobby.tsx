@@ -28,7 +28,7 @@ export default function Lobby(){
         <form onSubmit={e=>{e.preventDefault();if(id)navigate(`/game/${id}`)}}>
           <FieldGroup>
             <Field data-invalid={!!input&&!id}><FieldLabel htmlFor="id">Match ID</FieldLabel><Input id="id" inputMode="numeric" placeholder="Enter match number" value={input} onChange={e=>setInput(e.target.value)} aria-invalid={!!input&&!id}/><FieldDescription>Open the match to check the host before joining.</FieldDescription></Field>
-            <Button variant="outline" type="submit" disabled={!id}>Open match <ArrowRight data-icon="inline-end"/></Button>
+            <Button variant="outline" type="submit" disabled={!id||!env.address}>Open match <ArrowRight data-icon="inline-end"/></Button>
           </FieldGroup>
         </form>
       </section>

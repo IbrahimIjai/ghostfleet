@@ -1,9 +1,14 @@
 import { LENGTHS, SIZE, TARGET } from "@ghostfleet/game"
 import { ArrowRight, BookOpen, Crosshair, Grid3X3, LockKeyhole, Ship, Users } from "lucide-react"
 import { Link } from "react-router"
-import { Button } from "~/components/ui/button"
+import { Button, buttonVariants } from "~/components/ui/button"
 import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from "~/components/ui/dialog"
 
 function Rules() {
@@ -18,11 +23,33 @@ function Rules() {
           <DialogDescription>Two players, one wallet each on Ethereum Sepolia.</DialogDescription>
         </DialogHeader>
         <ol className="instructions">
-          <li><Users /><div><strong>Challenge a friend</strong>Host a match and share the link. Enter your friend’s wallet address to reserve their seat.</div></li>
-          <li><Ship /><div><strong>Hide your fleet</strong>Place ships of {new Intl.ListFormat("en").format(LENGTHS.map(String))} cells horizontally or vertically. Ships can touch but cannot overlap. Encrypt and submit your fleet.</div></li>
-          <li><Crosshair /><div><strong>Take turns</strong>The host fires first. Pick an untried cell, then settle the result with a verified proof. Hit all {TARGET} enemy cells to win.</div></li>
+          <li>
+            <Users />
+            <div>
+              <strong>Challenge a friend</strong>Host a match and share the link. Enter your friend’s
+              wallet address to reserve their seat.
+            </div>
+          </li>
+          <li>
+            <Ship />
+            <div>
+              <strong>Hide your fleet</strong>Place ships of{" "}
+              {new Intl.ListFormat("en").format(LENGTHS.map(String))} cells horizontally or vertically.
+              Ships can touch but cannot overlap. Encrypt and submit your fleet.
+            </div>
+          </li>
+          <li>
+            <Crosshair />
+            <div>
+              <strong>Take turns</strong>The host fires first. Pick an untried cell, then settle the
+              result with a verified proof. Hit all {TARGET} enemy cells to win.
+            </div>
+          </li>
         </ol>
-        <DialogDescription>Shots and results are public. Unattacked positions stay encrypted, though players can infer them from earlier shots.</DialogDescription>
+        <DialogDescription>
+          Shots and results are public. Unattacked positions stay encrypted, though players can infer
+          them from earlier shots.
+        </DialogDescription>
       </DialogContent>
     </Dialog>
   )
@@ -34,13 +61,21 @@ export default function Home() {
       <section className="seascape" aria-labelledby="title">
         <div className="shell">
           <div className="headline">
-            <p className="eyebrow"><span aria-hidden="true" />Confidential naval warfare</p>
-            <h1 id="title">Ghost<span>Fleet</span></h1>
-            <p className="summary">Hide your fleet. Hunt down your rival. Every shot is verified onchain without revealing your board.</p>
+            <p className="eyebrow">
+              <span aria-hidden="true" />
+              Confidential naval warfare
+            </p>
+            <h1 id="title">
+              Ghost<span>Fleet</span>
+            </h1>
+            <p className="summary">
+              Hide your fleet. Hunt down your rival. Every shot is verified onchain without revealing
+              your board.
+            </p>
             <div className="hero-actions">
-              <Button nativeButton={false} render={<Link to="/lobby" />} size="lg">
+              <Link to="/lobby" className={buttonVariants({ size: "lg" })}>
                 Enter lobby <ArrowRight data-icon="inline-end" />
-              </Button>
+              </Link>
               <Rules />
             </div>
           </div>
@@ -49,13 +84,27 @@ export default function Home() {
       <footer className="readout">
         <div className="shell">
           <ul aria-label="Match format">
-            <li><Users/>2 players</li>
-            <li><Grid3X3/>{SIZE} × {SIZE} grid</li>
-            <li><Ship/>{LENGTHS.length} ships</li>
+            <li>
+              <Users />2 players
+            </li>
+            <li>
+              <Grid3X3 />
+              {SIZE} × {SIZE} grid
+            </li>
+            <li>
+              <Ship />
+              {LENGTHS.length} ships
+            </li>
           </ul>
           <div className="protocol">
-            <span><LockKeyhole/>Encrypted by <strong>Zama</strong></span>
-            <span><i aria-hidden="true"/>Sepolia testnet</span>
+            <span>
+              <LockKeyhole />
+              Encrypted by <strong>Zama</strong>
+            </span>
+            <span>
+              <i aria-hidden="true" />
+              Sepolia testnet
+            </span>
           </div>
         </div>
       </footer>

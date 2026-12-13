@@ -1,0 +1,11 @@
+# GhostFleet landing artwork
+
+Created with the built-in image generation tool and exported to WebP. The daylight edit uses the original night panorama as its reference.
+
+## Night · `web/public/fleet-night.webp`
+
+Create original cinematic key art for a naval strategy game's wide website hero. Ultra-wide 2.2:1 landscape composition. Edge-to-edge image only, no lettering, logos, numbers or interface. A single huge fictional sleek graphite naval command ship emerges from cyan sea fog, seen low at the waterline in three-quarter bow view, its sharp prow pointing toward the lower left and the stern trailing off toward the right. Angular faceted steel silhouette, detailed superstructure, mast, glowing turquoise bridge windows and a few pinpricks of warm amber lights, foaming waves curling around the hull. Keep the ENTIRE main ship on the RIGHT HALF of the image, bow around 55% x, high mast near 76% x, ship dominating that half. Two distant small ship silhouettes far behind in the mist. Layered blue-black clouds parting into radiant cold silver-blue shafts of light behind the main ship. Deep ink navy ocean, slate and petrol blue, luminous sea spray, atmospheric depth. The LEFT 45% must stay open, very dark low-contrast navy sky and subdued dark sea, for copy added separately. Premium richly detailed digitally painted AAA game cover illustration with realistic wave physics, dramatic composition, painterly stormy cloud texture, brooding yet crisp. No people, no explosions, no projectiles, no land, no frames, no UI.
+
+## Day · `web/public/fleet-day.webp`
+
+Create a daytime light theme version of this same panoramic game art. Preserve the exact composition, size and position of the ships, the waves and the wide aspect ratio. Replace the stormy night lighting with radiant bright high key daylight and pale powder blue sky with soft, breezy white clouds over a turquoise blue sea. In particular the LEFT 45% of the image must be very light almost white airy luminous very pale icy sky and silver mist, open low contrast negative space for dark text to be added separately. The ship on the right should retain its dramatic deep blue steel silhouette while catching sunlit silver highlights. Vivid, premium detailed, cinematic. No type, symbols, letters, numbers, UI or text.

@@ -16,3 +16,9 @@
 
 - Reproduced `ENOENT: no such file or directory, open '…/web/app/routes/game.tsx'` with both `bun run dev` and `bun run build`. Removed registrations for the unfinished game and rules modules. Mounted the wallet and query providers, fixed Wagmi argument inference, and configured Vite to scan the current route entries.
 - `bun run build` and `bun run typecheck` passed. Browser checks rendered `/` and `/lobby` on the development server and from the static SPA output. React Router future flags and Vite envFile still produce warnings. Match links remain unavailable until the game route is implemented.
+
+## Landing page
+
+- Added a dark default and a saved light mode, original [day and night panoramas](docs/landing-art.md), a rules dialog, and a link to the lobby. Only the theme preference is stored by the landing page.
+- The grid reserves space for both bars in one dynamic viewport. Disabled button sizing transitions that briefly caused overflow on resize.
+- `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome bun run test:e2e` passed two browser tests, including viewport bounds in both themes, reload persistence, dialog dismissal and lobby navigation. Tested in Chrome with simulated screen sizes. Real mobile devices remain unverified.

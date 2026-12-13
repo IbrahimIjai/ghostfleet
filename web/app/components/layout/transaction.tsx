@@ -15,5 +15,5 @@ export function Transaction({tx}:{tx:ReturnType<typeof useTransaction>}){
 
 export function DeploymentNotice(){
   if(env.address)return null
-  return <Alert><AlertDescription>Sepolia deployment is not configured. Live matches are unavailable. You can practice placement on the rules page.</AlertDescription></Alert>
+  return <Alert><AlertDescription>Sepolia deployment is not configured. Live matches are unavailable.</AlertDescription></Alert>
 }
