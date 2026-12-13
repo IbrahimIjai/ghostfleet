@@ -11,3 +11,8 @@
 - Verified SDK v3.9.2 guide, wagmi example and declaration files. The testnet preset and Solidity config agree on ACL and KMS.
 - `cd contracts && forge test -vv` passed 17 tests including 256 fuzz cases, two winners, deadline boundaries, forged results, private rooms and ACL denial. The pinned mock host measured 2,460,320 HCU for a three-ship submission and 226,032 for fire. These are local estimates only.
 - `bun run abi:sync` generates the literal ABI. The deployment sync checks live receipts and code when a broadcast exists.
+
+## Web startup repair
+
+- Reproduced `ENOENT: no such file or directory, open '…/web/app/routes/game.tsx'` with both `bun run dev` and `bun run build`. Removed registrations for the unfinished game and rules modules. Mounted the wallet and query providers, fixed Wagmi argument inference, and configured Vite to scan the current route entries.
+- `bun run build` and `bun run typecheck` passed. Browser checks rendered `/` and `/lobby` on the development server and from the static SPA output. React Router future flags and Vite envFile still produce warnings. Match links remain unavailable until the game route is implemented.

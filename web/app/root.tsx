@@ -8,14 +8,19 @@ import {
 } from "react-router"
 
 import type { Route } from "./+types/root"
+import { Header } from "./components/layout/header"
+import { Providers } from "./providers"
 import "./app.css"
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>GhostFleet · Confidential Naval Warfare</title>
+        <link rel="icon" href="/ghost.svg" type="image/svg+xml" />
+        <script>{`try{if(localStorage.getItem("ghostfleet-theme")==="light")document.documentElement.classList.remove("dark")}catch{}`}</script>
         <Meta />
         <Links />
       </head>
@@ -29,7 +34,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />
+  return (
+    <Providers>
+      <div className="app-frame">
+      <Header />
+      <Outlet />
+      </div>
+    </Providers>
+  )
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

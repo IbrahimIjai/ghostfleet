@@ -25,7 +25,13 @@ export function useTransaction(){
     const current=getConnection(walletConfig)
     if(!active.current || !address || current.address!==address || current.chainId!==chain.id)throw new Error("Wallet changed")
     setStage("Confirm in your wallet")
-    const tx=await writeContract(walletConfig,{...contract(),...call,account:address})
+    const tx = await writeContract<
+      typeof walletConfig,
+      typeof ghostFleetAbi,
+      DuelWrite,
+      Call["args"],
+      typeof chain.id
+    >(walletConfig, { ...contract(), ...call, account: address })
     setHash(tx)
     setStage("Waiting for Sepolia confirmation")
     const receipt=await waitForTransactionReceipt(walletConfig,{chainId:chain.id,hash:tx,timeout:180000})
