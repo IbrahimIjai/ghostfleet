@@ -28,4 +28,5 @@ forge-fhevm = { version = "eba2324", git = "https://github.com/zama-ai/forge-fhe
 
 [soldeer]
 remappings_version = false
-recursive_deps = true
+# All dependencies are pinned above. The nested forge-fhevm lock uses a short rev.
+recursive_deps = false
