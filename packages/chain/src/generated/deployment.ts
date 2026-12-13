@@ -1,2 +1,1 @@
-// No broadcast yet. Replaced by bun run deployment:sync after verification.
-export const sepoliaDeployment = undefined
+export const sepoliaDeployment = { address: "0x84FB198A643983c333CEcfa12469FB1931a67693", transaction: "0xe101be34bd2265d7164712526b6d032784063a5f676aad400ca13c3bf2ec59d1", block: 12330618n } as const

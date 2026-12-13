@@ -4,6 +4,7 @@ import type { Route } from "./+types/root"
 import { Header } from "./components/layout/header"
 import { Providers } from "./providers"
 import "./app.css"
+import "~/features/game/game.css"
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (

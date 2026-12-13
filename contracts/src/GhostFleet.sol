@@ -4,7 +4,6 @@ pragma solidity ^0.8.27;
 import {FHE, ebool, euint8, euint64, externalEbool, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
-/// @notice Two-player 8x8 duels. Only aggregate validity and individual hit bits can be publicly decrypted.
 contract GhostFleet is ZamaEthereumConfig {
     enum Phase {
         Waiting,
@@ -95,7 +94,6 @@ contract GhostFleet is ZamaEthereumConfig {
         return wallet == g.creator.wallet ? g.challenger : g.creator;
     }
 
-    /// @param invited Zero opens a seat to the first other wallet. A nonzero invitee is enforced here.
     function createGame(address invited) external returns (uint256 id) {
         if (invited == msg.sender) revert Unauthorized();
         id = ++gameCount;
@@ -109,7 +107,9 @@ contract GhostFleet is ZamaEthereumConfig {
     function joinGame(uint256 id) external {
         Game storage g = _game(id);
         _requirePhase(g, Phase.Waiting);
-        if (msg.sender == g.creator.wallet || (g.invited != address(0) && msg.sender != g.invited)) revert Unauthorized();
+        if (msg.sender == g.creator.wallet || (g.invited != address(0) && msg.sender != g.invited)) {
+            revert Unauthorized();
+        }
         g.challenger.wallet = msg.sender;
         g.phase = Phase.Placement;
         g.deadline = block.timestamp + WINDOW;
@@ -120,16 +120,13 @@ contract GhostFleet is ZamaEthereumConfig {
         euint8 x = FHE.fromExternal(ship.x, proof);
         euint8 y = FHE.fromExternal(ship.y, proof);
         ebool vertical = FHE.fromExternal(ship.vertical, proof);
-        // Validate the original coordinates independently of wrapping arithmetic and shift semantics.
         ebool inside = FHE.and(FHE.lt(x, 8), FHE.lt(y, 8));
         valid = FHE.and(inside, FHE.le(FHE.select(vertical, y, x), 8 - length));
-        euint64 base = FHE.select(
-            vertical, FHE.asEuint64(length == 3 ? 0x10101 : 0x101), FHE.asEuint64(length == 3 ? 7 : 3)
-        );
+        euint64 base =
+            FHE.select(vertical, FHE.asEuint64(length == 3 ? 0x10101 : 0x101), FHE.asEuint64(length == 3 ? 7 : 3));
         mask = FHE.shl(base, FHE.add(FHE.shl(y, 3), x));
     }
 
-    // Mix a unique public request number into the computation, even if a wallet reuses input handles.
     function _publish(ebool value, uint64 requestId) private returns (ebool result) {
         result = FHE.and(value, FHE.eq(FHE.asEuint64(requestId), requestId));
         FHE.allowThis(result);
@@ -167,21 +164,25 @@ contract GhostFleet is ZamaEthereumConfig {
         Player storage p = _player(g, player);
         if (draftId == 0 || draftId != p.draftId) revert StaleRequest();
         _verify(p.validity, valid, proof);
-        p.draftId = 0;
-        p.validity = ebool.wrap(0);
+        p.ready = valid;
+        _clearDraft(p);
         if (!valid) {
-            p.board = euint64.wrap(0);
             emit FleetRejected(id, player);
             return;
         }
         FHE.allow(p.board, player);
-        p.ready = true;
         emit FleetAccepted(id, player);
         if (g.creator.ready && g.challenger.ready) {
             g.turn = g.creator.wallet;
             g.phase = Phase.Active;
             g.deadline = block.timestamp + WINDOW;
         }
+    }
+
+    function _clearDraft(Player storage p) private {
+        p.draftId = 0;
+        p.validity = ebool.wrap(0);
+        if (!p.ready) p.board = euint64.wrap(0);
     }
 
     function fire(uint256 id, uint8 cell) external {
@@ -206,13 +207,13 @@ contract GhostFleet is ZamaEthereumConfig {
         _requirePhase(g, Phase.ShotPending);
         if (shotId != g.shotId) revert StaleRequest();
         _verify(g.result, hit, proof);
-        g.result = ebool.wrap(0);
         Player storage p = _player(g, g.turn);
         if (hit) {
             p.impacts |= uint64(1) << g.cell;
             ++p.hits;
         }
         emit ShotResolved(id, shotId, g.turn, g.cell, hit);
+        _clearShot(g);
         if (p.hits == TARGET) {
             _finish(id, g, g.turn);
         } else {
@@ -220,6 +221,12 @@ contract GhostFleet is ZamaEthereumConfig {
             g.phase = Phase.Active;
             g.deadline = block.timestamp + WINDOW;
         }
+    }
+
+    function _clearShot(Game storage g) private {
+        g.shotId = 0;
+        g.cell = 0;
+        g.result = ebool.wrap(0);
     }
 
     function resign(uint256 id) external {
@@ -244,6 +251,14 @@ contract GhostFleet is ZamaEthereumConfig {
     }
 
     function _finish(uint256 id, Game storage g, address winner) private {
+        if (g.shotId != 0) {
+            _player(g, g.turn).shots &= ~(uint64(1) << g.cell);
+            _clearShot(g);
+        }
+        if (g.creator.draftId != 0) _clearDraft(g.creator);
+        if (g.challenger.draftId != 0) _clearDraft(g.challenger);
+        g.turn = address(0);
+        g.deadline = 0;
         if (winner == address(0)) {
             g.phase = Phase.Cancelled;
             emit GameCancelled(id);

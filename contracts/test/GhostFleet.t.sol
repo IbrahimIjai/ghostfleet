@@ -11,7 +11,6 @@ import {GhostFleet} from "../src/GhostFleet.sol";
 import {HCULimit} from "@fhevm/host-contracts/contracts/HCULimit.sol";
 import {EmptyUUPSProxy} from "@fhevm/host-contracts/contracts/emptyProxy/EmptyUUPSProxy.sol";
 
-/// Retain standard depth and total checks. Accumulate a copy across isolated test calls.
 contract MeterReader is HCULimit {
     uint256 public total;
 
@@ -46,7 +45,6 @@ contract GhostFleetTest is FhevmTest {
         duel.joinGame(id);
     }
 
-    // Extend forge-fhevm's single-input helper to the SDK's one proof for nine typed inputs.
     function inputs(address user, uint8[9] memory values)
         internal
         returns (GhostFleet.Ship[3] memory ships, bytes memory proof)
@@ -87,7 +85,6 @@ contract GhostFleetTest is FhevmTest {
         handles[0] = ebool.unwrap(value);
         (uint256[] memory result,) = publicDecrypt(handles);
         clear = result[0] == 1;
-        // publicDecrypt signs an ABI array. The contract expects a single abi.encode(bool).
         proof = buildDecryptionProof(handles, abi.encode(clear));
     }
 
@@ -220,26 +217,37 @@ contract GhostFleetTest is FhevmTest {
         settle(submit(alice.addr, layout()), true);
     }
 
-    function testFuzz_firstShip(uint8 x, uint8 y, bool vertical) public {
+    function testFuzz_fleetAgainstReference(uint8[9] memory data) public {
         join();
-        x = uint8(bound(x, 0, 8));
-        y = uint8(bound(y, 0, 8));
-        uint8[9] memory data = layout();
-        data[0] = x;
-        data[1] = y;
-        data[2] = vertical ? 1 : 0;
-        GhostFleet.Player memory p = submit(alice.addr, data);
-        uint64 expected = 0x8080003000000000;
+        uint64 expected;
         bool valid = true;
-        for (uint8 i = 0; i < 3; i++) {
-            uint8 row = y + (vertical ? i : 0);
-            uint8 col = x + (vertical ? 0 : i);
-            uint64 tile = uint64(1) << (row * 8 + col);
-            if (row >= 8 || col >= 8 || expected & tile != 0) valid = false;
-            expected |= tile;
+        for (uint256 ship = 0; ship < 3; ++ship) {
+            uint256 offset = ship * 3;
+            data[offset] %= 9;
+            data[offset + 1] %= 9;
+            data[offset + 2] %= 2;
+            bool vertical = data[offset + 2] == 1;
+            for (uint8 step = 0; step < (ship == 0 ? 3 : 2); ++step) {
+                uint8 row = data[offset + 1] + (vertical ? step : 0);
+                uint8 col = data[offset] + (vertical ? 0 : step);
+                uint64 tile = uint64(1) << (row * 8 + col);
+                if (row >= 8 || col >= 8 || expected & tile != 0) valid = false;
+                expected |= tile;
+            }
         }
+        GhostFleet.Player memory p = submit(alice.addr, data);
         settle(p, valid);
-        if (valid) assertEq(decrypt(euint64.unwrap(p.board)), expected);
+        if (valid) {
+            assertEq(
+                userDecrypt(
+                    euint64.unwrap(p.board), alice.addr, address(duel), signUserDecrypt(alice.key, address(duel))
+                ),
+                expected
+            );
+        } else {
+            assertEq(euint64.unwrap(game().creator.board), bytes32(0));
+            assertFalse(_acl.persistAllowed(euint64.unwrap(p.board), alice.addr));
+        }
     }
 
     function decryptAsOther(bytes32 board) external returns (uint256) {
@@ -294,7 +302,12 @@ contract GhostFleetTest is FhevmTest {
             shot(targets[i], true);
             if (creator && i < 6) shot(8 + i, false);
         }
-        assertEq(game().winner, creator ? alice.addr : bob.addr);
+        GhostFleet.Game memory closed = game();
+        assertClosed(closed, creator ? alice.addr : bob.addr);
+        GhostFleet.Player memory victor = creator ? closed.creator : closed.challenger;
+        assertEq(victor.hits, 7);
+        assertEq(victor.shots, victor.impacts);
+        assertEq(victor.impacts, 0x8080003000000007);
         vm.prank(alice.addr);
         vm.expectRevert(GhostFleet.WrongPhase.selector);
         duel.resign(id);
@@ -359,5 +372,184 @@ contract GhostFleetTest is FhevmTest {
         vm.expectRevert(GhostFleet.Expired.selector);
         duel.resolveShot(id, g.shotId, true, proof);
         cancelAtDeadline();
+    }
+
+    function assertNoPending(GhostFleet.Game memory g) internal pure {
+        assertEq(g.shotId, 0);
+        assertEq(g.cell, 0);
+        assertEq(ebool.unwrap(g.result), bytes32(0));
+        assertEq(g.creator.draftId, 0);
+        assertEq(g.challenger.draftId, 0);
+        assertEq(ebool.unwrap(g.creator.validity), bytes32(0));
+        assertEq(ebool.unwrap(g.challenger.validity), bytes32(0));
+    }
+
+    function assertClosed(GhostFleet.Game memory g, address winner) internal pure {
+        GhostFleet.Phase expected = winner == address(0) ? GhostFleet.Phase.Cancelled : GhostFleet.Phase.Finished;
+        assertEq(uint8(g.phase), uint8(expected));
+        assertEq(g.winner, winner);
+        assertEq(g.turn, address(0));
+        assertEq(g.deadline, 0);
+        assertNoPending(g);
+    }
+
+    function test_pendingResignationPreservesVerifiedHistoryOnly() public {
+        start();
+        shot(0, true);
+        shot(3, false);
+        vm.prank(alice.addr);
+        duel.fire(id, 63);
+        GhostFleet.Game memory pending = game();
+        assertEq(pending.creator.shots, uint64(1) << 63 | 1);
+        (bool hit, bytes memory proof) = reveal(pending.result);
+        vm.prank(bob.addr);
+        duel.resign(id);
+        GhostFleet.Game memory closed = game();
+        assertEq(closed.creator.shots, 1);
+        assertEq(closed.creator.impacts, 1);
+        assertEq(closed.creator.hits, 1);
+        assertEq(closed.challenger.shots, 8);
+        assertEq(closed.challenger.impacts, 0);
+        assertClosed(closed, alice.addr);
+        vm.expectRevert(GhostFleet.WrongPhase.selector);
+        duel.resolveShot(id, pending.shotId, hit, proof);
+    }
+
+    function test_pendingExpiryPreservesOtherPlayersShots() public {
+        start();
+        shot(63, true);
+        vm.prank(bob.addr);
+        duel.fire(id, 63);
+        cancelAtDeadline();
+        GhostFleet.Game memory closed = game();
+        assertEq(closed.challenger.shots, 0);
+        assertEq(closed.creator.shots, uint64(1) << 63);
+        assertEq(closed.creator.impacts, closed.creator.shots);
+        assertClosed(closed, address(0));
+    }
+
+    function test_expiredDraftCannotSurviveCancellation() public {
+        join();
+        GhostFleet.Player memory draft = submit(alice.addr, layout());
+        settle(submit(bob.addr, layout()), true);
+        (bool valid, bytes memory proof) = reveal(draft.validity);
+        vm.warp(game().deadline);
+        vm.expectRevert(GhostFleet.Expired.selector);
+        duel.finalizeFleet(id, alice.addr, draft.draftId, valid, proof);
+        duel.claimTimeout(id);
+        GhostFleet.Game memory closed = game();
+        assertEq(euint64.unwrap(closed.creator.board), bytes32(0));
+        assertFalse(_acl.persistAllowed(euint64.unwrap(draft.board), alice.addr));
+        bytes32 accepted = euint64.unwrap(closed.challenger.board);
+        assertTrue(_acl.persistAllowed(accepted, bob.addr));
+        assertFalse(_acl.persistAllowed(accepted, alice.addr));
+        assertClosed(closed, address(0));
+        vm.expectRevert(GhostFleet.WrongPhase.selector);
+        duel.finalizeFleet(id, alice.addr, draft.draftId, valid, proof);
+    }
+
+    function test_resignDuringSimultaneousDrafts() public {
+        join();
+        submit(alice.addr, layout());
+        submit(bob.addr, layout());
+        vm.prank(alice.addr);
+        duel.resign(id);
+        GhostFleet.Game memory closed = game();
+        assertEq(euint64.unwrap(closed.creator.board), bytes32(0));
+        assertEq(euint64.unwrap(closed.challenger.board), bytes32(0));
+        assertClosed(closed, bob.addr);
+    }
+
+    function test_permissionlessSettlementImmediatelyBeforeDeadline() public {
+        start();
+        vm.prank(alice.addr);
+        duel.fire(id, 55);
+        GhostFleet.Game memory pending = game();
+        (bool hit, bytes memory proof) = reveal(pending.result);
+        vm.warp(pending.deadline - 1);
+        vm.prank(makeAddr("relay"));
+        duel.resolveShot(id, pending.shotId, hit, proof);
+        GhostFleet.Game memory next = game();
+        assertEq(next.turn, bob.addr);
+        assertEq(next.deadline, block.timestamp + 30 minutes);
+        assertEq(next.creator.impacts, uint64(1) << 55);
+        assertNoPending(next);
+    }
+
+    function test_sameTargetDifferentFleets() public {
+        join();
+        settle(submit(alice.addr, layout()), true);
+        settle(submit(bob.addr, [uint8(5), 7, 0, 6, 5, 1, 7, 5, 1]), true);
+        shot(0, false);
+        shot(0, true);
+        assertEq(game().creator.impacts, 0);
+        assertEq(game().challenger.impacts, 1);
+        assertEq(game().turn, alice.addr);
+    }
+
+    function test_inputProofRequiresOriginalContractAndHandles() public {
+        join();
+        GhostFleet another = new GhostFleet();
+        vm.prank(alice.addr);
+        uint256 other = another.createGame(bob.addr);
+        vm.prank(bob.addr);
+        another.joinGame(other);
+        (GhostFleet.Ship[3] memory ships, bytes memory proof) = inputs(alice.addr, layout());
+        vm.prank(alice.addr);
+        vm.expectRevert();
+        another.submitFleet(other, ships, proof);
+        (GhostFleet.Ship[3] memory different,) = inputs(alice.addr, layout());
+        ships[2].x = different[2].x;
+        vm.prank(alice.addr);
+        vm.expectRevert();
+        duel.submitFleet(id, ships, proof);
+        assertNoPending(game());
+    }
+
+    function submitInBothRooms(address user, uint256 other) internal {
+        (GhostFleet.Ship[3] memory ships, bytes memory proof) = inputs(user, layout());
+        vm.startPrank(user);
+        duel.submitFleet(id, ships, proof);
+        duel.submitFleet(other, ships, proof);
+        vm.stopPrank();
+        GhostFleet.Game memory first = game();
+        GhostFleet.Game memory second = duel.getGame(other);
+        GhostFleet.Player memory a = user == alice.addr ? first.creator : first.challenger;
+        GhostFleet.Player memory b = user == alice.addr ? second.creator : second.challenger;
+        assertNotEq(ebool.unwrap(a.validity), ebool.unwrap(b.validity));
+        (, bytes memory firstProof) = reveal(a.validity);
+        vm.expectRevert();
+        duel.finalizeFleet(other, user, b.draftId, true, firstProof);
+        duel.finalizeFleet(id, user, a.draftId, true, firstProof);
+        (, bytes memory secondProof) = reveal(b.validity);
+        duel.finalizeFleet(other, user, b.draftId, true, secondProof);
+    }
+
+    function test_sameInputsAndTargetInConcurrentRooms() public {
+        join();
+        vm.prank(alice.addr);
+        uint256 other = duel.createGame(bob.addr);
+        vm.prank(bob.addr);
+        duel.joinGame(other);
+        submitInBothRooms(alice.addr, other);
+        submitInBothRooms(bob.addr, other);
+        vm.startPrank(alice.addr);
+        duel.fire(id, 0);
+        duel.fire(other, 0);
+        vm.stopPrank();
+        GhostFleet.Game memory first = game();
+        GhostFleet.Game memory second = duel.getGame(other);
+        assertNotEq(ebool.unwrap(first.result), ebool.unwrap(second.result));
+        (, bytes memory firstProof) = reveal(first.result);
+        vm.expectRevert(GhostFleet.StaleRequest.selector);
+        duel.resolveShot(other, first.shotId, true, firstProof);
+        vm.expectRevert();
+        duel.resolveShot(other, second.shotId, true, firstProof);
+        duel.resolveShot(id, first.shotId, true, firstProof);
+        assertEq(game().creator.hits, 1);
+        assertEq(duel.getGame(other).creator.hits, 0);
+        (, bytes memory secondProof) = reveal(second.result);
+        duel.resolveShot(other, second.shotId, true, secondProof);
+        assertEq(duel.getGame(other).creator.hits, 1);
     }
 }

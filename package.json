@@ -1,20 +1,36 @@
 {
-"name":"ghostfleet","version":"0.0.1","private":true,"type":"module","packageManager":"bun@1.4.4","workspaces":["web","packages/*"],
-"scripts":{
-"dev":"bun --filter @ghostfleet/web dev",
-"build":"bun --filter @ghostfleet/web build",
-"typecheck":"bun --filter '*' typecheck && tsc -p scripts",
-"lint":"biome check .","format":"biome format --write .",
-"contracts:install":"cd contracts && forge soldeer install",
-"contracts:build":"cd contracts && forge build",
-"contracts:test":"cd contracts && forge test -vvv",
-"contracts:fmt":"cd contracts && forge fmt",
-"abi:sync":"bun run contracts:build && bun scripts/sync-abi.ts",
-"deployment:sync":"bun scripts/sync-deployment.ts",
-"test:web":"bun --filter @ghostfleet/web test",
-"test:game":"bun --filter @ghostfleet/game test",
-"test:e2e":"bun --filter @ghostfleet/web test:e2e",
-"check":"bun run lint && bun run typecheck && bun run contracts:test && bun run test:game && bun run test:web && bun run build"
-},
-"devDependencies":{"@biomejs/biome":"2.6.11","typescript":"6.0.3","@types/bun":"1.4.5","viem":"2.58.13"}
+  "name": "ghostfleet",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun --filter @ghostfleet/web dev",
+    "build": "bun --filter @ghostfleet/web build",
+    "typecheck": "bun --filter '*' typecheck && tsc -p scripts",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "contracts:install": "cd contracts && forge soldeer install",
+    "contracts:build": "cd contracts && forge build",
+    "contracts:test": "cd contracts && forge test -vvv",
+    "contracts:test:fork": "bun run contracts:build && node --experimental-strip-types scripts/test-sepolia-fork.ts",
+    "contracts:fmt": "cd contracts && forge fmt",
+    "abi:sync": "bun run contracts:build && bun scripts/sync-abi.ts",
+    "deployment:sync": "bun scripts/sync-deployment.ts",
+    "test:web": "bun --filter @ghostfleet/web test",
+    "test:game": "bun --filter @ghostfleet/game test",
+    "test:e2e": "bun --filter @ghostfleet/web test:e2e",
+    "check": "bun run lint && bun run typecheck && bun run contracts:test && bun run test:game && bun run test:web && bun run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@zama-fhe/sdk": "3.9.2",
+    "typescript": "6.0.3",
+    "@types/bun": "1.4.5",
+    "viem": "2.58.13"
+  }
 }

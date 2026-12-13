@@ -22,3 +22,27 @@
 - Added a dark default and a saved light mode, original [day and night panoramas](docs/landing-art.md), a rules dialog, and a link to the lobby. Only the theme preference is stored by the landing page.
 - The grid reserves space for both bars in one dynamic viewport. Disabled button sizing transitions that briefly caused overflow on resize.
 - `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome bun run test:e2e` passed two browser tests, including viewport bounds in both themes, reload persistence, dialog dismissal and lobby navigation. Tested in Chrome with simulated screen sizes. Real mobile devices remain unverified.
+
+## Contract settlement and Sepolia fork
+
+- Fixed an unresolved shot appearing as a miss after resignation or a pending timeout. Ending a match clears abandoned drafts, pending requests, the turn and the deadline. Accepted fleets and verified shot history remain available. After settlement, use events for historical shot IDs.
+- Added coverage for concurrent matches, proof binding, distinct boards, expiry, resignation and permissionless settlement. The placement fuzz test now checks all three ships against an independent cell-by-cell reference.
+- In `contracts/`, `forge fmt --check`, `forge build --sizes` and `forge test -vvv` passed with 22 GhostFleet tests and 3 counter tests. `forge test --match-test testFuzz_fleetAgainstReference --fuzz-runs 2048 -vv` passed. Foundry reported timestamp and event ordering warnings. `bun run abi:sync` left the public ABI unchanged.
+- Simulated `forge script script/DeployGhostFleet.s.sol:DeployGhostFleet` offline with chain 11155111 and against a public Sepolia RPC. Chain 31337 reverted with `Sepolia only` as expected. No broadcast, deployment address or transaction hash.
+- `bun run contracts:test:fork` passed on a local Anvil fork of Sepolia block 12330449 using Node 24.15.0 and Zama SDK 3.9.2. Two temporary wallets created and joined a match. The fork accepted nine encrypted inputs and the relayer's proof. Submission used 2,134,697 gas on the fork and left validation pending.
+- `bun install --frozen-lockfile`, `bun run typecheck` and targeted Biome checks passed. `bun run lint` still reports 60 errors in unrelated files.
+- Next, use a funded testnet keystore to deploy and verify on Sepolia, sync the deployment, then test public proof settlement, owner recovery, opponent denial and a complete match with two funded wallets. The fork cannot verify live decryption.
+
+## Sepolia deployment
+
+- Deployed [GhostFleet](https://sepolia.etherscan.io/address/0x84FB198A643983c333CEcfa12469FB1931a67693) on chain 11155111 with `forge script script/DeployGhostFleet.s.sol:DeployGhostFleet` after simulating from the deployer account. [Transaction](https://sepolia.etherscan.io/tx/0xe101be34bd2265d7164712526b6d032784063a5f676aad400ca13c3bf2ec59d1) succeeded in block 12330618 and used 16,357,084 gas.
+- `bun run deployment:sync` verified the receipt and deployed runtime against the local build. `bun run typecheck` passed. Live reads returned 7 hits to win, a 1,800-second turn window and a 3,600-second recovery window.
+- Submitted source with `forge verify-contract --verifier sourcify`. The CLI timed out waiting for verification. The [Sourcify API](https://sourcify.dev/server/v2/contract/11155111/0x84FB198A643983c333CEcfa12469FB1931a67693) subsequently confirmed creation and runtime matches. Etherscan forwarding reported `Unable to locate ContractCode`. Etherscan source verification remains unconfirmed.
+- No live matches were started during deployment. Next, test two-wallet fleet validation, user decryption permissions, public settlement and match completion.
+
+## Playable frontend
+
+- Connected the lobby and `/game/:id` to the generated Sepolia deployment. Added public and wallet-restricted rooms, copyable links, encrypted placement, proof submission for both players, private board recovery on request, turn and result views, resignation and deadline actions. Match state comes from contract reads, events and confirmed receipts.
+- Opened the live lobby in Chrome and confirmed a successful public Sepolia RPC read. Used two isolated browser sessions with temporary wallets on a local Anvil fork to create and join a room, encrypt a fleet using the browser SDK and confirm that the pending validation appeared for both players. No live wallet transactions were sent for frontend testing.
+- `bun run typecheck`, `bun run build`, `bun run test:web` (5), `bun run test:game` (3) and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome bun run test:e2e` (3) passed. The browser regression test uses isolated RPC fixtures for targeting, rejection, pending state, reconnect and defeat. The production bundle contains the deployed address and excludes the deployer key.
+- The local lobby is at `http://localhost:5173/lobby`. Public hosting and a complete two-wallet Sepolia game including live decryption remain unverified. Confirm both fleets, try a hit and a miss, verify owner-only recovery, and finish a duel with funded Sepolia wallets.
