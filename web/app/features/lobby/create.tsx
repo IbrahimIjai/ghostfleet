@@ -10,6 +10,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/c
 import { Input } from "~/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { env } from "~/lib/env"
+import { playerAddress } from "~/lib/web3/player"
 import { useTransaction } from "~/lib/web3/use-transaction"
 import { WalletButton } from "../wallet/wallet"
 
@@ -27,11 +28,11 @@ export function Create() {
     if (!address || invalid || !isAddress(invited)) return
     tx.run(async () => {
       const receipt = await tx.enable(0n, invited)
-      const [created] = parseEventLogs({
+      const created = parseEventLogs({
         abi: ghostFleetAbi,
         eventName: "GameCreated",
         logs: receipt.logs.filter((log) => log.address.toLowerCase() === env.address?.toLowerCase()),
-      })
+      }).find((event) => isAddressEqual(event.args.creator, playerAddress(address) ?? address))
       if (!created) throw new Error("Missing game ID")
       if (tx.active.current) await navigate(`/game/${created.args.id}`)
     })
@@ -64,8 +65,9 @@ export function Create() {
           )}
         </Field>
         <FieldDescription>
-          Setup deposits 0.00001 Sepolia ETH for gas plus network fees. Your two-hour session can play
-          moves and verify proofs. Stop it to reclaim unused gas.
+          {env.factory
+            ? "One wallet for all matches. First setup deposits 0.00001 Sepolia ETH for gas. Your two-hour session can play and verify proofs across matches."
+            : "Direct wallet play. Approve each move in your wallet. Only network fees apply."}
         </FieldDescription>
         {address && chainId === chain.id ? (
           <Tooltip>
@@ -73,12 +75,12 @@ export function Create() {
               render={<Button type="submit" size="lg" disabled={invalid || tx.busy || !env.address} />}
             >
               <WalletCards data-icon="inline-start" />
-              Create smart wallet match
+              Create match
             </TooltipTrigger>
             <TooltipContent>
-              Deploys a dedicated per-match account, sets up a two-hour session, and uses a temporary
-              session key. Your browser wallet remains the owner and can stop or refund the account.
-              Network fees still apply.
+              {env.factory
+                ? "Reuse your player wallet. Stop & refund ends the session across all matches."
+                : "Use your connected Sepolia wallet."}
             </TooltipContent>
           </Tooltip>
         ) : (

@@ -39,9 +39,11 @@ export default function Rules() {
       <section className="panel mb-6">
         <h2>Keep your session open</h2>
         <p>
-          Setup deposits 0.00001 Sepolia ETH for gas, plus network fees. Your session can submit moves
-          and proofs for up to two hours. Refreshing clears its key. Reconnect to play manually or renew
-          with another deposit. Choose Stop &amp; refund to revoke the session and return unused gas.
+          Direct play requires an approval for each transaction. Where enabled, player wallet setup
+          deposits 0.00001 Sepolia ETH for gas, plus network fees. Your session can submit moves and
+          proofs across matches for up to two hours. Refreshing clears its key. Reconnect to play
+          manually or renew with another deposit. Choose Stop &amp; refund to revoke the session and
+          return unused gas.
         </p>
       </section>
       <Link className={buttonVariants({ size: "lg" })} to="/lobby">

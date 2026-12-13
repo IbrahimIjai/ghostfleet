@@ -43,13 +43,14 @@ export function QuickPlay({
           <DialogDescription>
             {renew
               ? "Replace the previous key and deposit another 0.00001 Sepolia ETH for gas."
-              : "Activate a dedicated account and deposit 0.00001 Sepolia ETH for gas."}{" "}
+              : "Reuse your wallet if available. First setup requires a 0.00001 Sepolia ETH gas deposit."}{" "}
             The session lasts two hours. Network fees still apply.
           </DialogDescription>
         </DialogHeader>
         <p>
-          Your moves and proof submissions run without further popups. Shots resolve automatically while
-          this tab is open. Revealing your fleet and resigning still need your wallet.
+          During an active session, moves and proof submissions run without further popups. Shots resolve
+          automatically while this tab is open. Revealing your fleet and resigning still need your
+          wallet.
         </p>
         <p>
           Refreshing or switching wallets clears the session key. You can play manually, renew, or stop

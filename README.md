@@ -13,13 +13,13 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open the printed URL in two browser profiles with different funded Sepolia accounts. Create a match in the lobby and share its link. Enter the guest’s address when creating a reserved match. Each player approves setup and a 0.00001 Sepolia ETH deposit for gas. Deployment and transaction fees also apply. Keep the match open so the session can submit proofs. Use **Stop & refund** to revoke access and reclaim the remaining deposit.
+Open the printed URL in two browser profiles with different funded Sepolia accounts. Create a match in the lobby and share its link. Enter the guest’s address when creating a reserved match. Without a factory address, the app uses direct wallet approvals. With [PlayerWallet enabled](contracts/README.md#persistent-player-wallet), the first match creates one reusable wallet and deposits 0.00001 Sepolia ETH for gas. Later matches reuse that balance. Network fees still apply. Keep the match open so the session can submit proofs. Use **Stop & refund** to revoke access and reclaim the remaining deposit.
 
 ## How a shot works
 
 ```mermaid
 flowchart LR
-  Player[Browser wallet] --> Account[MatchWallet]
+  Player[Browser wallet] --> Account[PlayerWallet or direct wallet]
   Account --> Engine[GhostFleet on Sepolia]
   Engine --> FHE[Zama encrypted computation]
   FHE --> Proof[Public decryption proof]

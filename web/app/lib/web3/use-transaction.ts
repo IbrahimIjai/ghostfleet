@@ -4,15 +4,15 @@ import {
   type Game,
   type ghostFleetAbi,
   matchWalletAbi,
-  matchWalletBytecode,
+  playerWalletAbi,
 } from "@ghostfleet/chain"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 import {
   type Address,
   type ContractFunctionArgs,
-  encodeDeployData,
   encodeFunctionData,
+  formatEther,
   type Hash,
   type Hex,
   isAddressEqual,
@@ -22,12 +22,15 @@ import { useConnection } from "wagmi"
 import {
   estimateGas,
   getConnection,
+  getGasPrice,
   sendTransaction,
   waitForTransactionReceipt,
   writeContract,
 } from "wagmi/actions"
+import { env } from "../env"
 import { contract, walletConfig } from "./config"
 import { readInvitation } from "./invitation"
+import { loadPlayer, playerAddress } from "./player"
 import {
   budget,
   forgetSession,
@@ -77,6 +80,11 @@ export function useTransaction(wallet?: MatchAccount) {
   const [stage, setStage] = useState("")
   const [error, setError] = useState("")
   const [hash, setHash] = useState<Hash>()
+  const [quote, setQuote] = useState<{
+    fee: string
+    shared: boolean
+    resolve: (accept: boolean) => void
+  }>()
   const active = useRef(true)
   const running = useRef(false)
   const operation = useRef(false)
@@ -110,40 +118,76 @@ export function useTransaction(wallet?: MatchAccount) {
     )
   }
   async function enable(id = 0n, invited: Address = zeroAddress, room?: Game) {
+    if (!address) throw new Error("Wallet changed")
+    const predicted = playerAddress(address)
+    const seat =
+      room && room.invited !== zeroAddress && room.invited !== predicted ? room.invited : undefined
+    if (!wallet && !seat && !env.factory) {
+      setStage("Confirm in your wallet")
+      const receipt = await confirm(
+        await writeContract(walletConfig, {
+          ...contract(),
+          account: address,
+          ...(id === 0n
+            ? { functionName: "createGame" as const, args: [invited] as const }
+            : { functionName: "joinGame" as const, args: [id] as const }),
+        }),
+      )
+      await cache.invalidateQueries()
+      return receipt
+    }
     const key = startSession()
-    const seat = room && room.invited !== zeroAddress ? room.invited : undefined
-    if (seat && room) {
+    let created: Address
+    let to: Address
+    let data: Hex
+    if (wallet) {
+      created = to = wallet.address
+      data = encodeFunctionData({ abi: matchWalletAbi, functionName: "renew", args: [key.address] })
+    } else if (seat && room) {
       const owner = await readInvitation(room)
-      if (!owner || !address || !isAddressEqual(owner, address)) throw new Error("Invalid invitation")
-    }
-    const data = wallet
-      ? encodeFunctionData({ abi: matchWalletAbi, functionName: "renew", args: [key.address] })
-      : seat
-        ? encodeFunctionData({
-            abi: matchWalletAbi,
-            functionName: "acceptInvitation",
-            args: [id, key.address],
-          })
-        : encodeDeployData({
-            abi: matchWalletAbi,
-            bytecode: matchWalletBytecode,
-            args: [contract().address, id, invited, key.address],
-          })
-    let gas: bigint | undefined
-    if (seat && address) {
-      setStage("Checking the reserved seat and gas estimate")
-      const estimate = await estimateGas(walletConfig, {
-        chainId: chain.id,
-        account: address,
-        to: seat,
-        data,
-        value: budget,
+      if (!owner || !isAddressEqual(owner, address)) throw new Error("Invalid invitation")
+      created = to = seat
+      data = encodeFunctionData({
+        abi: matchWalletAbi,
+        functionName: "acceptInvitation",
+        args: [id, key.address],
       })
-      gas = (estimate * 120n + 99n) / 100n
+    } else {
+      if (!env.factory || !predicted) throw new Error("No player factory")
+      const existing = await loadPlayer(address, id)
+      if (existing) {
+        const move = encodeFunctionData({
+          abi: playerWalletAbi,
+          functionName: "play",
+          args: [id, invited],
+        })
+        const receipt = await walletSend(existing, move, isActive(existing))
+        rememberAccount(address, existing.address)
+        await cache.invalidateQueries()
+        return receipt
+      }
+      created = predicted
+      to = env.factory
+      data = encodeFunctionData({
+        abi: playerWalletAbi,
+        functionName: "start",
+        args: [contract().address, key.address, id, invited],
+      })
     }
-    const receipt = await ownerSend(data, wallet?.address ?? seat, budget, gas)
-    const created = wallet?.address ?? seat ?? receipt.contractAddress
-    if (!created) throw new Error("No account created")
+    setStage("Estimating setup fees")
+    const [estimate, price] = await Promise.all([
+      estimateGas(walletConfig, { chainId: chain.id, account: address, to, data, value: budget }),
+      getGasPrice(walletConfig, { chainId: chain.id }),
+    ])
+    const gas = (estimate * 120n + 99n) / 100n
+    const fee = formatEther(estimate * price)
+    if (!connected()) throw new Error("Wallet changed")
+    const accepted = await new Promise<boolean>((resolve) =>
+      setQuote({ fee, shared: !seat && (!wallet || !!wallet.persistent), resolve }),
+    )
+    setQuote(undefined)
+    if (!accepted) throw new Error("Cancelled")
+    const receipt = await ownerSend(data, to, budget, gas)
     const current = getConnection(walletConfig)
     if (address) rememberAccount(address, created)
     if (current.address === address && current.chainId === chain.id) key.remember(created)
@@ -176,11 +220,17 @@ export function useTransaction(wallet?: MatchAccount) {
     proofs: readonly [Hex, Hex],
   ) {
     if (!wallet) throw new Error("Missing match wallet")
-    const data = encodeFunctionData({
-      abi: matchWalletAbi,
-      functionName: "finalizeBoth",
-      args: [drafts, valid, proofs],
-    })
+    const data = wallet.persistent
+      ? encodeFunctionData({
+          abi: playerWalletAbi,
+          functionName: "finalizeBoth",
+          args: [wallet.id, drafts, valid, proofs],
+        })
+      : encodeFunctionData({
+          abi: matchWalletAbi,
+          functionName: "finalizeBoth",
+          args: [drafts, valid, proofs],
+        })
     await walletSend(wallet, data, isActive(wallet))
     await cache.invalidateQueries()
   }
@@ -192,7 +242,10 @@ export function useTransaction(wallet?: MatchAccount) {
     let receipt: Awaited<ReturnType<typeof confirm>>
     if (wallet) {
       if (call.args[0] !== wallet.id || wallet.owner !== address) throw new Error("Match changed")
-      receipt = await walletSend(wallet, walletData(call), !!quick)
+      const data = wallet.persistent
+        ? encodeFunctionData({ abi: contract().abi, functionName: call.functionName, args: call.args })
+        : walletData(call)
+      receipt = await walletSend(wallet, data, !!quick)
     } else {
       setStage("Confirm in your wallet")
       receipt = await confirm(
@@ -237,5 +290,5 @@ export function useTransaction(wallet?: MatchAccount) {
       setStage("")
     }
   }
-  return { send, batch, run, enable, revoke, stage, hash, error, busy: Boolean(stage), active }
+  return { quote, send, batch, run, enable, revoke, stage, hash, error, busy: Boolean(stage), active }
 }

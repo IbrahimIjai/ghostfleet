@@ -16,6 +16,7 @@ import { Create } from "~/features/lobby/create"
 import { env } from "~/lib/env"
 import { contract, explorer, short } from "~/lib/web3/config"
 import { invitationQuery } from "~/lib/web3/invitation"
+import { playerAddress } from "~/lib/web3/player"
 import { knownAccount } from "~/lib/web3/smart-account"
 
 function StartSteps() {
@@ -151,9 +152,15 @@ function OpenRooms() {
     const playing =
       address &&
       [g.creator.wallet, g.challenger.wallet].some(
-        (player) => isAddressEqual(address, player) || knownAccount(address, player),
+        (player) =>
+          isAddressEqual(address, player) ||
+          playerAddress(address) === player ||
+          knownAccount(address, player),
       )
-    const invited = address && isAddressEqual(invitations[i]?.data ?? g.invited, address)
+    const invited =
+      address &&
+      (playerAddress(address) === g.invited ||
+        isAddressEqual(invitations[i]?.data ?? g.invited, address))
     const waiting = g.phase === Phase.Waiting && Number(g.deadline) * 1000 > Date.now()
     if (!playing && !(waiting && (invited || g.invited === zeroAddress))) return []
     const label = playing

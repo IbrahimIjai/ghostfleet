@@ -9,3 +9,4 @@ export type Player = Game["creator"]
 export type DuelEvent = ContractEventName<typeof ghostFleetAbi>
 export type DuelWrite = ContractFunctionName<typeof ghostFleetAbi, "nonpayable">
 export * from "./generated/matchWallet"
+export * from "./generated/playerWallet"

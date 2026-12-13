@@ -20,8 +20,8 @@ import {
 import { generatePrivateKey, type PrivateKeyAccount, privateKeyToAccount } from "viem/accounts"
 import { getPublicClient } from "wagmi/actions"
 import { contract, walletConfig } from "./config"
-
 import { invitationOwner } from "./invitation"
+import { loadPlayer, playerAddress } from "./player"
 
 const supportedWallets = new Set<Hex>([
   matchWalletHash,
@@ -36,6 +36,7 @@ export type MatchAccount = {
   owner: Address
   id: bigint
   signer: Address
+  persistent?: boolean
   expires: number
 }
 const signers = new Map<Address, PrivateKeyAccount>()
@@ -81,6 +82,12 @@ export function isActive(wallet?: MatchAccount) {
 
 export async function findAccount(owner: Address, id: bigint, game: Game) {
   const client = getPublicClient(walletConfig, { chainId: chain.id })
+  const predicted = playerAddress(owner)
+  if (
+    predicted &&
+    [game.creator.wallet, game.challenger.wallet].some((a) => isAddressEqual(a, predicted))
+  )
+    return loadPlayer(owner, id)
   let hostHash: Hex = zeroHash
   for (const address of [game.creator.wallet, game.challenger.wallet]) {
     if (address === zeroAddress) continue

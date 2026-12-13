@@ -20,7 +20,9 @@ import {
 import { Input } from "~/components/ui/input"
 import { QuickPlay } from "~/features/wallet/session"
 import { WalletButton } from "~/features/wallet/wallet"
+import { env } from "~/lib/env"
 import { contract, short } from "~/lib/web3/config"
+import { playerAddress } from "~/lib/web3/player"
 import { isActive, type MatchAccount } from "~/lib/web3/smart-account"
 import { type Duel, useDuel } from "../hooks/use-duel"
 import { Phase, perspective, timeoutAction } from "../model/game"
@@ -219,7 +221,9 @@ export function Match({
   const { tx } = duel
   const { self, host, terminal, invited } = perspective(game, address)
   const { time, expired } = useCountdown(game.deadline)
-  const canJoin = invitee ? !!address && isAddressEqual(address, invitee) : invited
+  const personal = playerAddress(address)
+  const reserved = personal && personal === game.invited
+  const canJoin = reserved || (invitee ? !!address && isAddressEqual(address, invitee) : invited)
   const waiting = game.phase === Phase.Waiting
   const placement = game.phase === Phase.Placement
   const disabled = tx.busy || expired || offline
@@ -303,7 +307,7 @@ export function Match({
       {wallet && (
         <div className="duel-row session-bar">
           <span>
-            {isActive(wallet) && !terminal ? "Smart wallet · Auto-resolve on" : "Match wallet"} ·{" "}
+            {isActive(wallet) && !terminal ? "Smart wallet · Auto-resolve on" : "Player wallet"} ·{" "}
             {short(wallet.address)}
           </span>
           <div className="actions">
@@ -321,7 +325,7 @@ export function Match({
             )}
             {wallet.signer !== zeroAddress && (
               <Button variant="outline" disabled={tx.busy || offline} onClick={tx.revoke}>
-                Stop &amp; refund
+                {wallet.persistent ? "Stop & refund all matches" : "Stop & refund"}
               </Button>
             )}
           </div>
@@ -340,9 +344,9 @@ export function Match({
             <Invite />
           ) : address && canJoin ? (
             <div className="actions join-actions">
-              {game.invited !== zeroAddress && !invitee ? (
+              {(!env.factory && !invitee) || (game.invited !== zeroAddress && !invitee && !reserved) ? (
                 <Button disabled={disabled} onClick={() => duel.action("joinGame")}>
-                  Join with invited wallet
+                  Join with connected wallet
                 </Button>
               ) : (
                 <QuickPlay

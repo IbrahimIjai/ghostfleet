@@ -91,11 +91,25 @@ From the root, run `bun run abi:sync` and `bun run deployment:sync`. The latter 
 
 The [Zama Foundry template](https://github.com/zama-ai/fhevm-foundry-template) carries its [BSD-3-Clause-Clear license](LICENSE). GhostFleet uses the original template's local test and build configuration with the repository's Soldeer fixes. See the [Zama protocol documentation](https://docs.zama.org/protocol) and [SDK examples](https://github.com/zama-ai/sdk/tree/v3.9.2/examples) for the underlying APIs.
 
-## Quick play on Sepolia
+## Persistent player wallet
 
-[MatchWallet](src/MatchWallet.sol) is the default per-match ERC-4337 account built on [OpenZeppelin Account and SignerECDSA](https://docs.openzeppelin.com/contracts/5.x/accounts). GhostFleet remains the deployed match engine. The connected wallet signs a setup transaction that deploys the account and hosts a game, or deploys and joins a public or reserved game, authorizes the session and places 0.00001 Sepolia ETH in the account for gas. The service does not sponsor gas. The connected wallet also pays setup fees. No global factory or new game engine deployment is required.
+[PlayerWallet](src/PlayerWallet.sol) serves as a shared implementation and factory. Deploy once on Sepolia using a fresh funded Foundry keystore. Run from `contracts/` after setting `RPC_URL` and `DEPLOYER_ACCOUNT` locally.
 
-Use **Create smart wallet match** and **Join with smart wallet**. A public challenger deploys its wallet and joins in one transaction. In a reserved match the host creates an [OpenZeppelin clone](https://docs.openzeppelin.com/contracts/5.x/api/proxy#Clones) pointing to the host account's fixed implementation. The guest has independent storage. The clone's immutable arguments bind the invited owner, game engine and host. GhostFleet reserves that exact clone address. The browser validates the implementation hash and complete clone bytecode before asking the guest to fund it.
+```sh
+forge script script/DeployPlayerWallet.s.sol:DeployPlayerWallet --rpc-url "$RPC_URL" --account "$DEPLOYER_ACCOUNT" --broadcast --verify
+```
+
+Check the successful deployment receipt and runtime. Set `VITE_PLAYER_WALLET_FACTORY` in `web/.env` to the public implementation address and restart or rebuild the SPA. The browser verifies the implementation hash, expected clone code, owner and game engine. An empty setting enables direct wallet play. Keep the factory address stable. A different factory or game engine derives new addresses.
+
+The first create or join deploys an OpenZeppelin ERC-1167 clone with CREATE2, initializes owner-only decryption delegation and authorizes a two-hour key in the same transaction. A reservation targets the invited owner's predicted account even before it exists. Repeated matches use the same account with explicit game IDs. The initial 0.00001 Sepolia ETH deposit is shared. Session moves still incur gas. Reloading clears the local key. Play manually or renew from the match screen with another deposit.
+
+The temporary key can start, join and play multiple matches and spend the shared gas balance. A compromised key can affect every active match. Only the owner can resign, renew or revoke. Revocation returns unused gas across all games. The owner retains access to their own boards after revocation.
+
+## Legacy match wallets
+
+[MatchWallet](src/MatchWallet.sol) is the previous per-match ERC-4337 account built on [OpenZeppelin Account and SignerECDSA](https://docs.openzeppelin.com/contracts/5.x/accounts). GhostFleet remains the deployed match engine. The connected wallet signs a setup transaction that deploys the account and hosts a game, or deploys and joins a public or reserved game, authorizes the session and places 0.00001 Sepolia ETH in the account for gas. The service does not sponsor gas. The connected wallet also pays setup fees. No global factory or new game engine deployment is required.
+
+Existing rooms retain their original wallet addresses. A public challenger deploys its wallet and joins in one transaction. In a reserved match the host creates an [OpenZeppelin clone](https://docs.openzeppelin.com/contracts/5.x/api/proxy#Clones) pointing to the host account's fixed implementation. The guest has independent storage. The clone's immutable arguments bind the invited owner, game engine and host. GhostFleet reserves that exact clone address. The browser validates the implementation hash and complete clone bytecode before asking the guest to fund it.
 
 Only the invited owner can call `acceptInvitation` once. The clone verifies the host and seat in the specified room, initializes the session and Zama configuration, grants owner delegation and calls the engine's existing `joinGame`. A failed join rolls back the setup and gas deposit. Earlier invitations to a browser wallet address still require that exact wallet to join directly.
 

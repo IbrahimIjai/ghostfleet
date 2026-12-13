@@ -1,5 +1,6 @@
 import { getAddress, numberToHex, zeroAddress } from "viem"
 import { afterEach, expect, it } from "vitest"
+import { predictPlayer } from "../app/lib/web3/player"
 import { clearSessions, forgetSession, isActive, startSession } from "../app/lib/web3/smart-account"
 
 afterEach(clearSessions)
@@ -24,4 +25,27 @@ it("matches a deployment receipt with its checksummed account, and fails closed 
   key.remember(address)
   clearSessions()
   expect(isActive(wallet)).toBe(false)
+})
+
+it("reuses a player session across games and isolates owners and engines", () => {
+  const owner = numberToHex(1, { size: 20 })
+  const engine = numberToHex(2, { size: 20 })
+  const factory = numberToHex(3, { size: 20 })
+  const address = predictPlayer(factory, engine, owner)
+  expect(predictPlayer(factory, owner, engine)).not.toBe(address)
+  expect(predictPlayer(factory, engine, factory)).not.toBe(address)
+  const key = startSession()
+  key.remember(address)
+  const player = {
+    address,
+    owner,
+    signer: key.address,
+    expires: Math.floor(Date.now() / 1000) + 300,
+    persistent: true,
+  }
+  expect(isActive({ ...player, id: 1n })).toBe(true)
+  expect(isActive({ ...player, id: 2n })).toBe(true)
+  forgetSession(address)
+  expect(isActive({ ...player, id: 1n })).toBe(false)
+  expect(isActive({ ...player, id: 2n })).toBe(false)
 })
