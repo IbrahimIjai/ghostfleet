@@ -12,6 +12,7 @@ import { Phase, parseId } from "~/features/game/model/game"
 import { Create } from "~/features/lobby/create"
 import { env } from "~/lib/env"
 import { contract, explorer, short } from "~/lib/web3/config"
+import { knownAccount } from "~/lib/web3/smart-account"
 
 export default function Lobby() {
   const navigate = useNavigate()
@@ -97,7 +98,9 @@ function OpenRooms() {
     if (!g) return []
     const playing =
       address &&
-      (isAddressEqual(address, g.creator.wallet) || isAddressEqual(address, g.challenger.wallet))
+      [g.creator.wallet, g.challenger.wallet].some(
+        (player) => isAddressEqual(address, player) || knownAccount(address, player),
+      )
     const invited = address && isAddressEqual(g.invited, address)
     const waiting = g.phase === Phase.Waiting && Number(g.deadline) * 1000 > Date.now()
     if (!playing && !(waiting && (invited || g.invited === zeroAddress))) return []

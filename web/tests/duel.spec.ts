@@ -1,9 +1,9 @@
 import { type Game, ghostFleetAbi } from "@ghostfleet/chain"
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 import { encodeFunctionResult, multicall3Abi, numberToHex, zeroAddress, zeroHash } from "viem"
 import { Phase } from "../app/features/game/model/game"
 
-test("a match link restores contract state and only enables legal targets", async ({ page }) => {
+async function setup(page: Page) {
   const host = numberToHex(1, { size: 20 })
   const guest = numberToHex(2, { size: 20 })
   const game: Game = {
@@ -81,6 +81,11 @@ test("a match link restores contract state and only enables legal targets", asyn
       })
     },
   )
+  return { game, guest }
+}
+
+test("a match link restores contract state and only enables legal targets", async ({ page }) => {
+  const { game, guest } = await setup(page)
   await page.goto("/game/7")
   await expect(page.getByRole("heading", { name: "Duel in progress" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Reveal my fleet" })).toHaveCount(0)
@@ -122,4 +127,42 @@ test("a match link restores contract state and only enables legal targets", asyn
   await expect(page.getByRole("heading", { name: "Defeat" })).toBeVisible()
   await expect(page.getByRole("link", { name: "Play again" })).toBeVisible()
   await expect(target.locator("button:enabled")).toHaveCount(0)
+})
+
+test("dragging previews all cells, respects overlap and allows changing the ship", async ({ page }) => {
+  const { game } = await setup(page)
+  game.phase = Phase.Placement
+  game.turn = zeroAddress
+  for (const p of [game.creator, game.challenger])
+    Object.assign(p, { ready: false, shots: 0n, hits: 0, impacts: 0n, board: zeroHash })
+  await page.goto("/game/7")
+  await page.getByRole("button", { name: "Connect wallet" }).first().click()
+  await page.getByRole("button", { name: "Browser wallet" }).click()
+  const tiles = page.locator(".tile")
+  const vessel = page.getByRole("button", { name: /Twin Tide/ })
+  await vessel.scrollIntoViewIfNeeded()
+  const start = await vessel.boundingBox()
+  const end = await tiles.first().boundingBox()
+  if (!start || !end) throw new Error("Missing shipyard")
+  await page.mouse.move(start.x + 8, start.y + 8)
+  await page.mouse.down()
+  await page.mouse.move(end.x + 8, end.y + 8, { steps: 10 })
+  await expect(page.locator(".tile.preview")).toHaveCount(3)
+  await page.mouse.up()
+  await page.getByRole("button", { name: /Ember/ }).dragTo(tiles.nth(1), { steps: 8 })
+  await expect(page.getByRole("alert")).toContainText("clear of other ships")
+  await expect(page.getByText("Fleet · 1 / 3")).toBeVisible()
+  await page.getByRole("button", { name: "Horizontal" }).click()
+  await tiles.nth(8).click()
+  await page.getByRole("button", { name: /Ripple/ }).dragTo(tiles.nth(11), { steps: 8 })
+  await expect(page.getByRole("button", { name: "Encrypt and submit" })).toBeEnabled()
+  await expect(page.locator(".board-model:not(.forecast)")).toHaveCount(3)
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(page.getByRole("button", { name: "Encrypt and submit" })).toBeDisabled()
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.getByRole("button", { name: "Reset" }).click()
+  await page.getByRole("button", { name: /Aurora/ }).click()
+  await tiles.nth(2).click()
+  await expect(page.getByText("Fleet · 1 / 3")).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })

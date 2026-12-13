@@ -1,7 +1,13 @@
 import type { Game, Player } from "@ghostfleet/chain"
 import { type Address, maxUint256, numberToHex, zeroAddress, zeroHash } from "viem"
 import { describe, expect, it } from "vitest"
-import { Phase, parseId, perspective, timeoutAction } from "../app/features/game/model/game"
+import {
+  Phase,
+  parseId,
+  perspective,
+  samePendingShot,
+  timeoutAction,
+} from "../app/features/game/model/game"
 import { parseEnv } from "../app/lib/env"
 import { encryptedShips, fleetInputs } from "../app/lib/zama/fleet"
 
@@ -82,4 +88,25 @@ it("orders three encrypted ship tuples and rejects incomplete input batches", ()
   const ships = encryptedShips({ encryptedValues, inputProof })
   expect(ships.flatMap((s) => [s.x, s.y, s.vertical])).toEqual(encryptedValues)
   expect(() => encryptedShips({ encryptedValues: encryptedValues.slice(1), inputProof })).toThrow()
+})
+
+it("drops stale or expired automatic shot settlements", () => {
+  const pending = {
+    ...game,
+    phase: Phase.Pending,
+    shotId: 15n,
+    cell: 61,
+    result: numberToHex(88, { size: 32 }),
+  }
+  expect(samePendingShot(pending, pending, 999999)).toBe(true)
+  expect(samePendingShot(pending, pending, 1000000)).toBe(false)
+  for (const change of [
+    { shotId: 16n },
+    { turn: guest },
+    { phase: Phase.Active },
+    { result: zeroHash },
+    { cell: 62 },
+  ]) {
+    expect(samePendingShot(pending, { ...pending, ...change }, 900000)).toBe(false)
+  }
 })

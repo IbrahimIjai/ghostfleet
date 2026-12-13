@@ -34,3 +34,16 @@ export function timeoutAction(game: Game, address?: Address) {
   if (game.phase === Phase.Active) return self && !myTurn ? "Claim victory" : undefined
   return "Cancel expired match"
 }
+
+export function samePendingShot(expected: Game, current: Game, now = Date.now()) {
+  return (
+    expected.phase === Phase.Pending &&
+    current.phase === Phase.Pending &&
+    expected.shotId > 0n &&
+    expected.shotId === current.shotId &&
+    expected.result === current.result &&
+    current.cell === expected.cell &&
+    current.turn === expected.turn &&
+    now < Number(current.deadline) * 1000
+  )
+}

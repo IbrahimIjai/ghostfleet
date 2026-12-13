@@ -34,10 +34,14 @@ export function Battle({
         <div className="duel-row proof">
           <div>
             <strong>Shot at {coordinate(game.cell)} pending</strong>
-            <p>Either player can retrieve the proof and confirm the result.</p>
+            <p>
+              {duel.quick && !duel.tx.error
+                ? "Quick play will verify this result automatically."
+                : "Either player can retrieve the proof and confirm the result."}
+            </p>
           </div>
           {address && (
-            <Button size="lg" disabled={disabled} onClick={()=>duel.resolve()}>
+            <Button size="lg" disabled={disabled} onClick={() => duel.resolve()}>
               <ShieldCheck data-icon="inline-start" />
               Resolve shot
             </Button>

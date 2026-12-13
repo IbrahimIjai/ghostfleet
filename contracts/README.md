@@ -90,3 +90,17 @@ From the root, run `bun run abi:sync` and `bun run deployment:sync`. The latter 
 ## Attribution
 
 The [Zama Foundry template](https://github.com/zama-ai/fhevm-foundry-template) carries its [BSD-3-Clause-Clear license](LICENSE). GhostFleet uses the original template's local test and build configuration with the repository's Soldeer fixes. See the [Zama protocol documentation](https://docs.zama.org/protocol) and [SDK examples](https://github.com/zama-ai/sdk/tree/v3.9.2/examples) for the underlying APIs.
+
+## Quick play on Sepolia
+
+[MatchWallet](src/MatchWallet.sol) is an optional, per-match ERC-4337 account built on [OpenZeppelin Account and SignerECDSA](https://docs.openzeppelin.com/contracts/5.x/accounts). GhostFleet remains the deployed match engine. The connected wallet signs a single creation transaction that deploys the account, hosts or joins a game, authorizes the session and places 0.00001 Sepolia ETH in the account for gas. The service does not sponsor gas. The connected wallet also pays setup fees. No global factory or new game engine deployment is required.
+
+Use **Create with quick play** or **Join with quick play** for a public room. A creator can reserve a seat for an existing address. That guest must join with the invited address directly because the engine checks the exact caller. The smart wallet address is the player and the encrypted input sender. The input proof still targets GhostFleet. The account delegates user decryption for this game contract only to its permanent owner. The temporary key cannot recover the board.
+
+The app generates a two-hour ECDSA signer in memory and uses Viem with EntryPoint v0.8 and the public Pimlico Sepolia bundler. The bundler sees public operations, including ciphertexts and proofs. The session can submit a fleet, settle individual proofs or both pending fleet proofs, fire, and claim a timeout for this match. The account has no general call or transfer method. An exposed session key could play moves or exhaust the smart wallet gas balance. Keep the connected account and browser secure.
+
+The app requests the public proof after an encrypted submission, then checks the current on-chain request before sending the next operation. The attacker's tab attempts settlement first. A defender with quick play can take over after 35 seconds. Requests stop after bounded retries. If both tabs are closed, reopen the match and settle manually. Resolving both fleet proofs together is optional and atomic. A stale or invalid proof rolls the whole batch back.
+
+Keep the match URL. Reloading or switching accounts drops the in-memory key. The owner can still play directly through the account or renew with a new session key and another gas deposit. Closing the page does not revoke on-chain access. **Stop & refund** revokes the key and returns both the remaining contract balance and EntryPoint deposit to the owner. Session expiry alone does not return funds. Resignation, renewal and refunds require the owner.
+
+The fleet picker always encodes one three-cell ship followed by two two-cell boats. Model choice is cosmetic and never sent in plaintext. After reload, the owner can sign to reveal their occupancy mask. Adjacent vessels may be drawn with a different grouping or finish because the contract stores only occupied cells. Hit markers and scores use the verified match data.
