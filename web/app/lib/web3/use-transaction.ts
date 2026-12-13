@@ -1,14 +1,26 @@
-import {chain,type DuelWrite, type ghostFleetAbi} from "@ghostfleet/chain"
+import {chain,type DuelWrite,type ghostFleetAbi,matchWalletAbi,matchWalletBytecode} from "@ghostfleet/chain"
 import {useQueryClient} from "@tanstack/react-query"
 import {useEffect,useRef,useState} from "react"
-import type {ContractFunctionArgs,Hash} from "viem"
+import {type Address,type ContractFunctionArgs,encodeDeployData,encodeFunctionData,type Hash,type Hex,zeroAddress} from "viem"
 import {useConnection} from "wagmi"
-import {getConnection,waitForTransactionReceipt,writeContract} from "wagmi/actions"
+import {getConnection,sendTransaction,waitForTransactionReceipt,writeContract} from "wagmi/actions"
 import {contract,walletConfig} from "./config"
+import {budget,forgetSession,isActive,type MatchAccount,startSession,submitOperation} from "./smart-account"
 
 type Call = {[K in DuelWrite]: {functionName:K;args:ContractFunctionArgs<typeof ghostFleetAbi,"nonpayable",K>}}[DuelWrite]
+function walletData(call:Call){
+  const abi=matchWalletAbi
+  switch(call.functionName){
+    case "submitFleet":return encodeFunctionData({abi,functionName:"submitFleet",args:[call.args[1],call.args[2]]})
+    case "finalizeFleet":return encodeFunctionData({abi,functionName:"finalizeFleet",args:[call.args[1],call.args[2],call.args[3],call.args[4]]})
+    case "fire":return encodeFunctionData({abi,functionName:"fire",args:[call.args[1]]})
+    case "resolveShot":return encodeFunctionData({abi,functionName:"resolveShot",args:[call.args[1],call.args[2],call.args[3]]})
+    case "claimTimeout":case "resign":return encodeFunctionData({abi,functionName:call.functionName})
+    default:throw new Error("Invalid match action")
+  }
+}
 
-export function useTransaction(){
+export function useTransaction(wallet?:MatchAccount){
   const {address}=useConnection()
   const cache=useQueryClient()
   const [stage,setStage]=useState("")
@@ -16,44 +28,95 @@ export function useTransaction(){
   const [hash,setHash]=useState<Hash>()
   const active=useRef(true)
   const running=useRef(false)
+  const operation=useRef(false)
   useEffect(()=>{
     active.current=true
     return ()=>{active.current=false}
   },[])
 
-  async function send(call:Call){
+  function connected(){
     const current=getConnection(walletConfig)
-    if(!active.current || !address || current.address!==address || current.chainId!==chain.id)throw new Error("Wallet changed")
-    setStage("Confirm in your wallet")
-    const tx = await writeContract<
-      typeof walletConfig,
-      typeof ghostFleetAbi,
-      DuelWrite,
-      Call["args"],
-      typeof chain.id
-    >(walletConfig, { ...contract(), ...call, account: address })
-    setHash(tx)
+    return active.current&&!!address&&current.address===address&&current.chainId===chain.id
+  }
+  async function confirm(hash:Hash){
+    setHash(hash)
     setStage("Waiting for Sepolia confirmation")
-    const receipt=await waitForTransactionReceipt(walletConfig,{chainId:chain.id,hash:tx,timeout:180000})
+    const receipt=await waitForTransactionReceipt(walletConfig,{chainId:chain.id,hash,timeout:180000})
     if(receipt.status!=="success")throw new Error("Transaction reverted")
+    return receipt
+  }
+  async function ownerSend(data:Hex,to?:Address,value=0n){
+    if(!address||!connected())throw new Error("Wallet changed")
+    setStage("Confirm in your wallet")
+    return confirm(await sendTransaction(walletConfig,{account:address,chainId:chain.id,to,data,value}))
+  }
+  async function enable(id=0n,invited:Address=zeroAddress){
+    const key=startSession()
+    const data=wallet?encodeFunctionData({abi:matchWalletAbi,functionName:"renew",args:[key.address]}):encodeDeployData({abi:matchWalletAbi,bytecode:matchWalletBytecode,args:[contract().address,id,invited,key.address]})
+    const receipt=await ownerSend(data,wallet?.address,budget)
+    const created=wallet?.address??receipt.contractAddress
+    if(!created)throw new Error("No account created")
+    if(connected())key.remember(created)
+    await cache.invalidateQueries()
+    return receipt
+  }
+  function revoke(){
+    if(wallet)run(async()=>{
+      await ownerSend(encodeFunctionData({abi:matchWalletAbi,functionName:"revoke"}),wallet.address)
+      forgetSession(wallet.address)
+      await cache.invalidateQueries()
+    })
+  }
+
+  async function walletSend(wallet:MatchAccount,data:Hex,quick:boolean){
+    if(!connected()||wallet.owner!==address)throw new Error("Wallet changed")
+    if(!quick)return ownerSend(data,wallet.address)
+    operation.current=true
+    setStage("Sending smart wallet move")
+    return confirm(await submitOperation(wallet,data,connected))
+  }
+
+  async function batch(drafts:readonly[bigint,bigint],valid:readonly[boolean,boolean],proofs:readonly[Hex,Hex]){
+    if(!wallet)throw new Error("Missing match wallet")
+    const data=encodeFunctionData({abi:matchWalletAbi,functionName:"finalizeBoth",args:[drafts,valid,proofs]})
+    await walletSend(wallet,data,isActive(wallet))
+    await cache.invalidateQueries()
+  }
+
+  async function send(call:Call,automatic=false){
+    if(!connected()||!address)throw new Error("Wallet changed")
+    const quick=wallet&&isActive(wallet)&&call.functionName!=="resign"
+    if(automatic&&!quick)throw new Error("Session ended")
+    let receipt
+    if(wallet){
+      if(call.args[0]!==wallet.id||wallet.owner!==address)throw new Error("Match changed")
+      receipt=await walletSend(wallet,walletData(call),!!quick)
+    }else{
+      setStage("Confirm in your wallet")
+      receipt=await confirm(await writeContract<typeof walletConfig,typeof ghostFleetAbi,DuelWrite,Call["args"],typeof chain.id>(walletConfig,{...contract(),...call,account:address}))
+    }
     await cache.invalidateQueries()
     return receipt
   }
   async function run(task:()=>Promise<void>,initial="Preparing transaction"){
     if(running.current)return
     running.current=true
+    operation.current=false
     setError("")
     setHash(undefined)
     setStage(initial)
-    try {
-      await task()
-    } catch(e) {
+    try {await task()}catch(e){
       const reason=e instanceof Error? e.message:""
-      setError(/rejected|denied|cancelled/i.test(reason)?"Request declined. You can try again.":initial.startsWith("Retrieving")?"Proof or settlement unavailable. Refresh the match and retry if still pending.":initial.startsWith("Decrypting")?"Unable to recover your fleet. Check your account and retry.":initial.startsWith("Encrypting")?"Submission failed. Check your wallet, balance and relayer connection.":"Transaction failed or timed out. Check the explorer and match status before retrying.")
+      if(operation.current)setError("Smart wallet move failed or timed out. Check the match, retry or stop the session to play manually.")
+      else if(/rejected|denied|cancelled/i.test(reason))setError("Request declined. You can try again.")
+      else if(initial.startsWith("Retrieving"))setError("Proof unavailable. Retry if still pending.")
+      else if(initial.startsWith("Decrypting"))setError("Unable to recover your fleet. Check your account and retry.")
+      else if(initial.startsWith("Encrypting"))setError("Submission failed. Check your wallet, balance and relayer connection.")
+      else setError("Transaction failed or timed out. Check the explorer and match status before retrying.")
     }finally{
       running.current=false
       setStage("")
     }
   }
-  return {send,run,stage,hash,error,busy:Boolean(stage),active}
+  return {send,batch,run,enable,revoke,stage,hash,error,busy:Boolean(stage),active}
 }

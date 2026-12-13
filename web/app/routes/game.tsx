@@ -1,3 +1,5 @@
+import {useQuery} from "@tanstack/react-query"
+import {findAccount} from "~/lib/web3/smart-account"
 import { chain } from "@ghostfleet/chain"
 import { ZamaProvider } from "@zama-fhe/react-sdk"
 import { ArrowLeft, ExternalLink } from "lucide-react"
@@ -51,6 +53,13 @@ function Room({ id }: { id: bigint }) {
     args: [id],
     query: { refetchInterval: 5000, retry: 1 },
   })
+  const game=room.data
+  const session=useQuery({
+    queryKey:["match-account",chain.id,env.address,player,String(id),game?.creator.wallet,game?.challenger.wallet],
+    enabled:!!player&&!!game&&game.creator.wallet!==player&&game.challenger.wallet!==player,
+    queryFn:()=>player&&game?findAccount(player,id,game):null,
+    refetchInterval:15000,
+  })
   if (!room.data)
     return room.isError ? (
       <section className="panel">
@@ -71,11 +80,13 @@ function Room({ id }: { id: bigint }) {
       {room.isError && (
         <p role="alert">Connection interrupted. Showing the last confirmed state. Reconnecting…</p>
       )}
+      {session.isError&&<p role="alert">Could not check for your smart wallet. Retrying…</p>}
       <Match
         key={`${address}-${chainId}-${status}`}
         id={id}
         game={room.data}
-        address={player}
+        address={session.data?.address??player}
+        wallet={session.data??undefined}
         offline={room.isError}
       />
     </ZamaProvider>

@@ -37,7 +37,7 @@ export function Battle({
             <p>Either player can retrieve the proof and confirm the result.</p>
           </div>
           {address && (
-            <Button size="lg" disabled={disabled} onClick={duel.resolve}>
+            <Button size="lg" disabled={disabled} onClick={()=>duel.resolve()}>
               <ShieldCheck data-icon="inline-start" />
               Resolve shot
             </Button>
@@ -92,6 +92,7 @@ export function Battle({
             shots={right.shots}
             hits={right.impacts}
             mask={duel.mask}
+            vessels={duel.vessels}
             pending={pending && !leftFiring ? game.cell : undefined}
           />
           {self?.ready && (

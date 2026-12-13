@@ -6,6 +6,8 @@ import {InputProofHelper} from "forge-fhevm/InputProofHelper.sol";
 import {aclAdd, inputVerifierAdd, hcuLimitAdd} from "@fhevm/host-contracts/addresses/FHEVMHostAddresses.sol";
 import {FheType} from "@fhevm/host-contracts/contracts/shared/FheType.sol";
 import {externalEbool, externalEuint8, ebool, euint64} from "encrypted-types/EncryptedTypes.sol";
+import {PackedUserOperation} from "@openzeppelin-accounts/contracts/interfaces/draft-IERC4337.sol";
+import {MatchWallet} from "../src/MatchWallet.sol";
 import {GhostFleet} from "../src/GhostFleet.sol";
 
 import {HCULimit} from "@fhevm/host-contracts/contracts/HCULimit.sol";
@@ -551,5 +553,136 @@ contract GhostFleetTest is FhevmTest {
         (, bytes memory secondProof) = reveal(second.result);
         duel.resolveShot(other, second.shotId, true, secondProof);
         assertEq(duel.getGame(other).creator.hits, 1);
+    }
+
+    function test_walletScopeAndOwnerRecovery() public {
+        address session = makeAddr("session");
+        vm.deal(alice.addr, 1 ether);
+        vm.prank(alice.addr);
+        MatchWallet wallet = new MatchWallet{value: 0.00001 ether}(duel, 0, bob.addr, session);
+        assertEq(address(wallet).balance, 0.00001 ether);
+        address entry = address(wallet.entryPoint());
+        id = duel.gameCount();
+        join();
+        (GhostFleet.Ship[3] memory ships, bytes memory proof) = inputs(address(wallet), layout());
+        vm.prank(bob.addr);
+        vm.expectRevert(MatchWallet.Unauthorized.selector);
+        wallet.submitFleet(ships, proof);
+        vm.prank(entry);
+        wallet.submitFleet(ships, proof);
+        settle(game().creator, true);
+        settle(submit(bob.addr, layout()), true);
+        bytes32 board = euint64.unwrap(game().creator.board);
+        assertTrue(_acl.isHandleDelegatedForUserDecryption(address(wallet), alice.addr, address(duel), board));
+        assertFalse(_acl.isHandleDelegatedForUserDecryption(address(wallet), session, address(duel), board));
+        assertFalse(_acl.isHandleDelegatedForUserDecryption(address(wallet), bob.addr, address(duel), board));
+        vm.prank(entry);
+        wallet.fire(0);
+        GhostFleet.Game memory g = game();
+        (bool hit, bytes memory result) = reveal(g.result);
+        vm.prank(entry);
+        wallet.resolveShot(g.shotId, hit, result);
+        assertEq(game().creator.hits, 1);
+        vm.startPrank(session);
+        vm.expectRevert(MatchWallet.Unauthorized.selector);
+        wallet.resign();
+        vm.expectRevert(MatchWallet.Unauthorized.selector);
+        wallet.renew(bob.addr);
+        vm.expectRevert(MatchWallet.Unauthorized.selector);
+        wallet.revoke();
+        vm.stopPrank();
+        vm.prank(alice.addr);
+        wallet.resign();
+        assertClosed(game(), bob.addr);
+    }
+
+    function test_walletBatchRequiresBothProofs() public {
+        vm.prank(alice.addr);
+        MatchWallet wallet = new MatchWallet(duel, 0, bob.addr, makeAddr("session"));
+        id = duel.gameCount();
+        join();
+        (GhostFleet.Ship[3] memory ships, bytes memory proof) = inputs(address(wallet), layout());
+        vm.prank(alice.addr);
+        wallet.submitFleet(ships, proof);
+        GhostFleet.Player memory a = game().creator;
+        GhostFleet.Player memory b = submit(bob.addr, layout());
+        (, bytes memory first) = reveal(a.validity);
+        (, bytes memory second) = reveal(b.validity);
+        vm.startPrank(alice.addr);
+        vm.expectRevert();
+        wallet.finalizeBoth([a.draftId, b.draftId], [true, true], [first, first]);
+        assertFalse(game().creator.ready);
+        wallet.finalizeBoth([a.draftId, b.draftId], [true, true], [first, second]);
+        assertEq(game().turn, address(wallet));
+        vm.stopPrank();
+    }
+
+    function test_walletJoinRotationExpiryAndRevocation() public {
+        address key = makeAddr("session");
+        vm.prank(bob.addr);
+        vm.expectRevert(GhostFleet.Unauthorized.selector);
+        new MatchWallet(duel, id, address(0), key);
+        vm.prank(alice.addr);
+        id = duel.createGame(address(0));
+        vm.prank(bob.addr);
+        MatchWallet wallet = new MatchWallet(duel, id, address(0), key);
+        assertEq(game().challenger.wallet, address(wallet));
+        vm.prank(bob.addr);
+        wallet.renew(alice.addr);
+        vm.prank(key);
+        vm.expectRevert(MatchWallet.Unauthorized.selector);
+        wallet.fire(0);
+        vm.mockCall(
+            address(wallet.entryPoint()), abi.encodeWithSignature("balanceOf(address)", address(wallet)), abi.encode(0)
+        );
+        vm.prank(bob.addr);
+        wallet.revoke();
+        vm.prank(alice.addr);
+        vm.expectRevert(MatchWallet.Unauthorized.selector);
+        wallet.fire(0);
+        vm.prank(bob.addr);
+        wallet.renew(key);
+        vm.warp(block.timestamp + 2 hours);
+        vm.prank(key);
+        vm.expectRevert(MatchWallet.Unauthorized.selector);
+        wallet.claimTimeout();
+        vm.prank(bob.addr);
+        wallet.claimTimeout();
+        assertClosed(game(), address(0));
+    }
+
+    function test_EntryPointSessionPolicy() public {
+        (address key, uint256 pk) = makeAddrAndKey("temporary");
+        vm.deal(alice.addr, 1 ether);
+        vm.prank(alice.addr);
+        MatchWallet account = new MatchWallet{value: 0.00001 ether}(duel, 0, bob.addr, key);
+        address entry = address(account.entryPoint());
+        PackedUserOperation memory op;
+        op.sender = address(account);
+        op.callData = abi.encodeCall(account.fire, (2));
+        bytes32 digest = keccak256(abi.encode(op));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, digest);
+        op.signature = abi.encodePacked(r, s, v);
+        vm.expectRevert();
+        account.validateUserOp(op, digest, 0);
+        vm.startPrank(entry);
+        uint256 validation = account.validateUserOp(op, digest, 0);
+        assertEq(uint160(validation), 0);
+        assertEq(uint48(validation >> 160), block.timestamp + 2 hours);
+        assertEq(uint160(account.validateUserOp(op, bytes32(0), 0)), 1);
+        op.callData = abi.encodeCall(account.resign, ());
+        assertEq(account.validateUserOp(op, digest, 0), 1);
+        op.callData = abi.encodeCall(account.revoke, ());
+        assertEq(account.validateUserOp(op, digest, 0), 1);
+        op.callData = abi.encodeCall(account.renew, (key));
+        assertEq(account.validateUserOp(op, digest, 0), 1);
+        vm.stopPrank();
+        vm.mockCall(entry, abi.encodeWithSignature("balanceOf(address)", address(account)), abi.encode(0));
+        vm.prank(alice.addr);
+        account.revoke();
+        assertEq(alice.addr.balance, 1 ether);
+        op.callData = abi.encodeCall(account.fire, (2));
+        vm.prank(entry);
+        assertEq(account.validateUserOp(op, digest, 0), 1);
     }
 }

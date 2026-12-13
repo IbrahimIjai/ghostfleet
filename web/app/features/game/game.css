@@ -294,3 +294,35 @@
     font-size: 2rem;
   }
 }
+.session-bar {margin-block:1rem;font:600 .8rem ui-monospace,monospace;color:var(--signal)}
+.join-actions {justify-content:center}
+.gridboard {position:relative;isolation:isolate}
+.tile.ship {border:1px solid var(--input);background:var(--muted)}
+.tile.blocked {background:color-mix(in srgb,var(--destructive) 35%,var(--muted));border-color:var(--destructive)}
+.tile b {position:relative;z-index:2;text-shadow:0 1px 3px var(--background);border-radius:50%;background:var(--background);width:1em}
+.board-model {position:absolute;inset:4%;pointer-events:none;filter:drop-shadow(0 3px 2px #03132399)}
+.board-model.forecast {opacity:.75;filter:drop-shadow(0 0 3px var(--primary))}
+.hull {display:block;overflow:hidden;width:100%;height:100%;pointer-events:none}
+.placement .tile,.hulls button {touch-action:none;cursor:grab}
+.placement .tile:active,.hulls button:active {cursor:grabbing}
+.hulls {display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.hulls button {display:grid;grid-template-rows:2.4rem auto;height:auto;align-content:center;justify-items:center;grid-template-columns:100%;gap:.5rem;padding:.75rem;min-width:0;user-select:none}
+.hulls button[aria-pressed=true] {border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--background))}
+.hulls button .hull {width:100%;height:100%;max-width:9.5rem}
+.hulls button:nth-child(n+3) .hull {width:75%;max-width:6rem}
+.hulls span,.hulls small {display:flex;align-items:center;gap:.35rem}
+.hulls small {color:var(--muted-foreground); font:500 .68rem monospace}
+.hulls small svg {color:var(--signal)}
+.shipyard h2 {margin-block:.35rem}
+.shipyard p:not(.eyebrow) {font-size:.89rem}
+.tow {width:8rem;height:2.5rem;pointer-events:none;position:fixed;transform:translate(-50%,-60%);filter:drop-shadow(0 4px 4px #03132399)}
+@media(max-width:740px){
+  .shipyard {display:contents!important}
+  .shipyard>div:first-child {grid-row:1}
+  .hulls {grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}
+  .hulls button {padding:.4rem .2rem;grid-template-rows:1.35rem auto;gap:.25rem}
+  .hulls span {font-size:clamp(.6rem,2.6vw,.76rem);flex-direction:column;gap:.05rem}
+  .shipyard .actions {justify-content:center}
+  .gridboard {grid-row:auto}
+  .duel:has(.placement) nav {margin-bottom:1rem}
+}

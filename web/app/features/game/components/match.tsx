@@ -18,6 +18,8 @@ import {
   DialogTrigger,
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
+import {QuickPlay} from "~/features/wallet/session"
+import {type MatchAccount,isActive} from "~/lib/web3/smart-account"
 import { WalletButton } from "~/features/wallet/wallet"
 import { contract, explorer, short } from "~/lib/web3/config"
 import { type Duel, useDuel } from "../hooks/use-duel"
@@ -152,13 +154,15 @@ export function Match({
   game,
   address,
   offline,
+  wallet,
 }: {
+  wallet?:MatchAccount
   id: bigint
   game: Game
   address?: Address
   offline: boolean
 }) {
-  const duel = useDuel(id, game, address)
+  const duel = useDuel(id,game,address,wallet,offline)
   const { tx } = duel
   const { self, host, terminal, invited } = perspective(game, address)
   const { time, expired } = useCountdown(game.deadline)
@@ -217,6 +221,13 @@ export function Match({
           placement={placement}
         />
       </div>
+      {wallet&&<div className="duel-row session-bar">
+        <span>{isActive(wallet)&&!terminal?"Quick play · Auto-resolve on":"Match wallet"} · {short(wallet.address)}</span>
+        <div className="actions">
+          {!terminal&&!expired&&!isActive(wallet)&&<QuickPlay label="Renew session" busy={tx.busy||offline} approve={()=>tx.run(async()=>{await tx.enable()})}/>}
+          {wallet.signer!==zeroAddress&&<Button variant="outline" disabled={tx.busy||offline} onClick={tx.revoke}>Stop &amp; refund</Button>}
+        </div>
+      </div>}
       <Transaction tx={tx} />
       {rejected && placement && self && !self.ready && !self.draftId && (
         <p role="alert">Fleet rejected. Adjust your ships and submit again.</p>
@@ -258,9 +269,11 @@ export function Match({
           {host ? (
             <Invite />
           ) : address && invited ? (
-            <Button size="lg" disabled={disabled} onClick={() => duel.action("joinGame")}>
+            <div className="actions join-actions">
+            {game.invited===zeroAddress&&<QuickPlay label="Join with quick play" busy={disabled} approve={()=>tx.run(async()=>{await tx.enable(id)})}/>}
+            <Button variant="outline" size="lg" disabled={disabled} onClick={() => duel.action("joinGame")}>
               Join match
-            </Button>
+            </Button></div>
           ) : null}
         </section>
       )}
@@ -299,6 +312,7 @@ function Deployment({
 }) {
   return (
     <>
+      {duel.finalizeBoth&&<Button disabled={disabled} onClick={duel.finalizeBoth}>Verify both fleets together</Button>}
       {[game.creator, game.challenger]
         .filter((player) => player.draftId > 0n)
         .map((player) => (
