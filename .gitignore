@@ -1,0 +1,26 @@
+# Local agent instructions and skill installations
+.agent/
+.agents/
+[Aa][Gg][Ee][Nn][Tt].md
+[Aa][Gg][Ee][Nn][Tt][Ss].md
+.claude/
+.codearsdoer/
+.codeartsdoer/
+.codestudio/
+codestudio/
+
+# Local credentials and deployment output
+.env
+.env.*
+!.env.example
+broadcast/
+.vercel/
+
+node_modules/
+build/
+.react-router/
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/
+.DS_Store
