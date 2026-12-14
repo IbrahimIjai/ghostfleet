@@ -1,6 +1,6 @@
 import type { Game, Player } from "@ghostfleet/chain"
 import { coordinate } from "@ghostfleet/game"
-import { Clock3, Copy, Flag, ShieldCheck } from "lucide-react"
+import { Clock3, CloudRain, Copy, Flag, ShieldCheck, Trophy } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import { type Address, isAddressEqual, zeroAddress } from "viem"
@@ -106,7 +106,7 @@ function matchTitle(game: Game, address: Address | undefined, expired: boolean) 
   if (game.phase === Phase.Cancelled) return "Match cancelled"
   if (game.phase === Phase.Finished) {
     if (!self) return `${short(game.winner)} wins`
-    return self.wallet === game.winner ? "Victory" : "Defeat"
+    return isAddressEqual(self.wallet, game.winner) ? "Victory" : "Defeat"
   }
   if (expired) return "Time expired"
   if (game.phase === Phase.Waiting) return host ? "Awaiting opponent" : "Join the duel"
@@ -255,6 +255,13 @@ export function Match({
       if (logs.some((log) => log.args.player === address)) setRejected(true)
     },
   })
+  const [startedLive] = useState(!terminal)
+  const result =
+    game.phase === Phase.Finished && self
+      ? isAddressEqual(self.wallet, game.winner)
+        ? "confetti"
+        : "rain"
+      : undefined
   const title = matchTitle(game, address, expired)
   const instruction = nextInstruction(game, address, expired)
 
@@ -263,7 +270,12 @@ export function Match({
       <div className="duel-row match-head">
         <div>
           <p className="eyebrow">Match #{String(id)}</p>
-          <h1>{title}</h1>
+          <h1 aria-live="polite">
+            {title}
+            {result === "confetti" && <Trophy aria-hidden className="result-icon text-amber-500" />}
+            {result === "rain" && <CloudRain aria-hidden className="result-icon text-slate-400" />}
+          </h1>
+          {startedLive && result && <ResultEffect kind={result} />}
         </div>
         {!terminal && (
           <span className="clock">
@@ -428,5 +440,29 @@ function Deployment({
       {self?.ready && <p className="signal">Your fleet is locked. Waiting for your opponent’s fleet.</p>}
       {self && !self.ready && !self.draftId && <Placement submit={duel.submit} busy={disabled} />}
     </>
+  )
+}
+
+const pieces = Array.from({ length: 96 }, (_, i) => ({
+  left: (i * 37) % 101,
+  delay: (i * 173) % 1450,
+  duration: (i * 313) % 1000,
+}))
+
+function ResultEffect({ kind }: { kind: "confetti" | "rain" }) {
+  const win = kind === "confetti"
+  return (
+    <div aria-hidden className={`result-effect ${kind}`}>
+      {pieces.map(({ left, delay, duration }) => (
+        <i
+          key={left}
+          style={{
+            left: `${left}%`,
+            animationDelay: `${delay}ms`,
+            animationDuration: `${win ? 2200 + duration : 650 + duration / 3}ms`,
+          }}
+        />
+      ))}
+    </div>
   )
 }

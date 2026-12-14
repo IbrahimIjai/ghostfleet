@@ -123,7 +123,9 @@ test("a match link restores contract state and only enables legal targets", asyn
     cell: 0,
   })
   game.creator.shots = 3n
+  await expect(page.locator(".result-effect.rain")).toHaveCount(1, { timeout: 12000 })
   await page.reload()
+  await expect(page.locator(".result-effect")).toHaveCount(0)
   await expect(page.getByRole("heading", { name: "Defeat" })).toBeVisible()
   await expect(page.getByRole("link", { name: "Play again" })).toBeVisible()
   await expect(target.locator("button:enabled")).toHaveCount(0)
@@ -165,4 +167,23 @@ test("dragging previews all cells, respects overlap and allows changing the ship
   await tiles.nth(2).click()
   await expect(page.getByText("Fleet · 1 / 3")).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test("confetti starts on a confirmed win", async ({ page }) => {
+  const { game } = await setup(page)
+  await page.goto("/game/7")
+  await page.getByRole("button", { name: "Connect wallet" }).first().click()
+  await page.getByRole("button", { name: "Browser wallet" }).click()
+  await expect(page.getByRole("heading", { name: "Your turn" })).toBeVisible()
+  await expect(page.locator(".result-effect")).toHaveCount(0)
+  Object.assign(game, {
+    phase: Phase.Finished,
+    winner: game.creator.wallet,
+    deadline: 0n,
+    turn: zeroAddress,
+  })
+  await expect(page.locator(".result-effect.confetti")).toHaveCount(1, { timeout: 12000 })
+  await expect(page.getByRole("heading", { name: "Victory" })).toBeVisible()
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect(page.locator(".result-effect")).toBeHidden()
 })

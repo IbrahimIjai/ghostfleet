@@ -503,3 +503,86 @@
     margin-bottom: 1rem;
   }
 }
+
+.result-icon {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: 0.3em;
+  vertical-align: baseline;
+}
+
+.result-effect {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .result-effect {
+    display: block;
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    overflow: hidden;
+  }
+
+  .result-effect i {
+    position: absolute;
+    top: -32px;
+    width: 8px;
+    height: 15px;
+    background: #22d3ee;
+    animation: fleet-confetti linear both;
+  }
+
+  .confetti i:nth-child(2n) {
+    background: #fbbf24;
+    border-radius: 5px;
+  }
+
+  .confetti i:nth-child(3n) {
+    background: #fb7185;
+    width: 5px;
+  }
+
+  .confetti i:nth-child(5n) {
+    background: #34d399;
+    height: 8px;
+  }
+
+  .result-effect.rain i {
+    width: 2px;
+    height: 30px;
+    background: linear-gradient(transparent, #689aca);
+    animation-name: fleet-rain;
+    animation-iteration-count: 3;
+  }
+}
+
+@keyframes fleet-confetti {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  35% {
+    transform: translate(4vw, 38dvh) rotate(220deg) rotateX(310deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-3vw, 80dvh) rotate(510deg) rotateX(600deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2vw, 110dvh) rotate(720deg) rotateX(760deg);
+  }
+}
+
+@keyframes fleet-rain {
+  from {
+    transform: rotate(9deg);
+    opacity: 0.8;
+  }
+  to {
+    transform: translate(-17dvh, 110dvh) rotate(9deg);
+    opacity: 0;
+  }
+}

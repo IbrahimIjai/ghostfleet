@@ -3,12 +3,12 @@ import { useQuery } from "@tanstack/react-query"
 import { ZamaProvider } from "@zama-fhe/react-sdk"
 import { ArrowLeft } from "lucide-react"
 import { Link, useParams } from "react-router"
-import { useConnection, useReadContract } from "wagmi"
+import { useConnection, useReadContract, useWatchContractEvent } from "wagmi"
 import { DeploymentNotice } from "~/components/layout/transaction"
 import { Button } from "~/components/ui/button"
 import { Spinner } from "~/components/ui/spinner"
 import { Match } from "~/features/game/components/match"
-import { parseId } from "~/features/game/model/game"
+import { Phase, parseId } from "~/features/game/model/game"
 import { env } from "~/lib/env"
 import { contract } from "~/lib/web3/config"
 import { invitationQuery } from "~/lib/web3/invitation"
@@ -45,6 +45,13 @@ function Room({ id }: { id: bigint }) {
     query: { refetchInterval: 5000, retry: 1 },
   })
   const game = room.data
+  useWatchContractEvent({
+    ...contract(),
+    eventName: "GameFinished",
+    args: { id },
+    enabled: !!game && game.phase !== Phase.Finished && game.phase !== Phase.Cancelled,
+    onLogs: () => void room.refetch(),
+  })
   const seat = useQuery(invitationQuery(game))
   const session = useQuery({
     queryKey: [
